@@ -66,7 +66,7 @@ export function Members() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'))
 
   return (
-    <Screen backdrop header={<BackLink label={t('common.back')} onPress={back} />}>
+    <Screen backdrop glow="still" header={<BackLink label={t('common.back')} onPress={back} />}>
       <Text variant="title">
         {data ? t('members.title', { name: data.cooperative.name }) : t('members.titlePlain')}
       </Text>

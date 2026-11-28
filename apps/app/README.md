@@ -64,6 +64,11 @@ device; the API says where they got to. Staff skip the role step; someone alread
 Back (top left, and Android's back button) steps back through it. It needs a connection, and says so when
 there isn't one.
 
+**Harvests.** Farmers record harvests (crop, quantity in kg, tonnes, bags or crates, grade, date, note) and see
+totals by crop and grade for a period they choose; a cooperative's manager sees its confirmed members' totals
+and records for members without a phone (`src/screens/harvests`, rules in `src/production/harvests.ts`, a copy
+of the web app's). Dates are typed as day, month and year (`DateField`), the same on every platform.
+
 **Offline.** The session (the API's two tokens) and the account's details are saved in secure storage: the
 keychain on iOS, the keystore on Android, `localStorage` on the web. The app opens signed in from them straight
 away, then checks with the API in the background, and again whenever the app comes back to the front. No

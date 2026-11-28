@@ -116,6 +116,23 @@ phone number (optional), and agreeing to the terms and privacy notice.
 - **The terms version** is `TERMS_VERSION` (an environment variable, default `2026-11-draft`). Change it
   when the terms or privacy notice change materially, and everyone is asked to agree again.
 
+## Harvests (`/api/v1/production/`)
+
+Farmers record what they harvest; a cooperative's manager can record for a confirmed member (many farmers have
+no smartphone). Quantities are kept as entered, in `kg`, `tonne`, `bag` or `crate` (bags and crates give
+`kg_per_unit`, since they vary), and always also as `quantity_kg`, which every total uses. Grades are `A`, `B`,
+`C`, or empty for not graded. Periods are chosen dates (`?from=&to=`, the last three months by default), so any
+country's seasons, or growing out of season, fit.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET`/`POST production/harvests/` | The signed-in farmer's harvests in the period with `totals` by crop and grade (kg as strings); `POST` records one. 403 for an account without a farmer profile. A harvest can't be in the future. |
+| `DELETE production/harvests/<id>/` | Removes one: the farmer any of theirs, a manager those they recorded. |
+| `GET production/cooperative/harvests/` | For a cooperative's manager: its confirmed members' harvests in the period, `totals`, and per member. |
+| `POST production/cooperative/members/<membership_id>/harvests/` | The manager records a harvest for a confirmed member (404 for anyone else). |
+
+Reference photos of each grade come once there's file storage.
+
 ## Deployed (staging and prod)
 
 Both build on `config/settings/deployed.py`, which has no fallbacks: the server refuses to start if a

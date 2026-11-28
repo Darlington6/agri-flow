@@ -99,12 +99,16 @@ function RoleCard({ profile }: { profile: Profile }) {
             label={profile.members.pending ? t('home.members.confirm') : t('home.members.see')}
             onPress={() => router.push('/members')}
           />
+          <Button variant="secondary" label={t('home.membersHarvests')} onPress={() => router.push('/harvests')} />
         </>
       ) : null}
       {profile.role === 'farmer' && profile.cooperative ? (
         <Text variant="small">
           {t(`home.member.${profile.cooperative.membership}`, { name: profile.cooperative.name })}
         </Text>
+      ) : null}
+      {profile.role === 'farmer' ? (
+        <Button variant="secondary" label={t('home.harvests')} onPress={() => router.push('/harvests')} />
       ) : null}
       <Text variant="label" color="muted">
         {t('home.coming')}

@@ -134,6 +134,13 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Added
 
+- Harvests (API, web app `/harvests`, Expo app, and the web demo's Harvest page): farmers record a harvest's crop,
+  quantity in kg, tonnes, bags or crates (with the kg each holds), grade A, B or C or not graded, date and a
+  note, and see totals by crop and grade for this month, the last 3 months, this year or chosen dates. A
+  cooperative's manager sees its confirmed members' totals and harvests, and records harvests for members
+  without a phone. Migration `production.0001_harvest`. The demo has sample harvests for its farmers and
+  cooperative, and recording works there too (nothing is saved).
+
 - A cooperative's manager confirms its members (web app `/members`, Expo app and API): farmers who chose the
   cooperative wait at the top with their place, crops and a phone number to call, then Confirm or Decline;
   members can be removed later. Home counts the members and how many are waiting, with a button to them. Only
