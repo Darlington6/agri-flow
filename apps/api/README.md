@@ -87,23 +87,51 @@ text or an email is limited to 5 an hour per caller, and one address gets at mos
 ## Setting up an account (`/api/v1/onboarding/`, `/api/v1/network/`)
 
 After signing up, people set up their account in a few steps, each saved as soon as it's done, so they can
-stop and carry on later on any device: their name, country and language, what they do on AgriFlow, a phone
-number (optional), and agreeing to the terms and privacy notice.
+stop and carry on later on any device: who they are (below), country and language, what they do on AgriFlow, a
+phone number (optional), and agreeing to the terms and privacy notice.
 
 | Endpoint | What it does |
 | --- | --- |
+| `GET`/`PUT compliance/personal-details/` | Who they are, as on their ID: `legal_name`, `date_of_birth` (`YYYY-MM-DD`) and `gender` (`woman`, `man`, `prefer_not_to_say`, or empty). Under 18 (worked out from the date of birth, `is_minor`), `guardian_name`, `guardian_relationship` (`parent`, `legal_guardian`, `relative`) and `guardian_phone` are required too; for adults they're kept empty. Private: only the person (here) and staff (`/admin`) see it, never other users or `me/`. The first step is done once these and the public `display_name` are set. |
 | `GET onboarding/` | Which steps are done, the `next_step`, whether it's `complete`, and the `terms_version` to show. |
 | `POST onboarding/skip-phone/` | They'd rather not add a phone number now; it isn't asked again. |
 | `POST onboarding/complete/` | `{terms_version, accept_terms: true}`: records which terms they agreed to and when, and finishes. 409 if a step is missing or the terms changed meanwhile. Also how someone agrees to new terms. |
-| `GET network/options/?country=RW` | The pick lists: Rwanda's provinces and districts (`regions` is null for countries without a list, where people type theirs), crops, buyer types and vehicle types. |
+| `GET network/options/?country=RW` | The pick lists: Rwanda's provinces and districts (`regions` is null for countries without a list, where people type theirs), crops, buyer types and vehicle types. `cooperatives`: the cooperatives on AgriFlow in that country, new ones straight away (`verified: false`), never rejected ones. |
 | `GET`/`POST network/profiles/` | The account's roles and their details. `POST {role, ...}` chooses a role (`farmer`, `buyer`, `delivery_partner` or `cooperative`) and grants it together with its profile. 409 if they already have it. |
 | `PATCH network/profiles/<role>/` | Edit a profile. |
+| `GET network/cooperative/members/` | For a cooperative's manager: the farmers who chose it (waiting first, then members, then declined: name, phone, place, crop names) and the counts. 403 for anyone without a cooperative. A cooperative profile also answers with `members` (`confirmed`, `pending`). |
+| `POST network/cooperative/members/<id>/` | `{status: "confirmed" \| "declined"}`: confirms a farmer as a member, or declines them (removing a member declines them). 404 for another cooperative's. |
 
+- **Farmers join cooperatives on AgriFlow.** A farmer profile's `cooperative_id` (from the options' list) asks to
+  join that cooperative: a `Membership` that's `pending` until the cooperative confirms it (by its manager,
+  `network/cooperative/members/`, or in `/admin`; field agents will confirm members too). Changing cooperative asks again; `null` leaves it. Farmer profiles answer
+  with `cooperative` (`id`, `name`, `verified`, `membership`). A cooperative not on AgriFlow yet is typed in
+  `cooperative_name` as before.
 - **Nobody can give themselves a staff role.** Field agents and admins aren't offered; staff get their roles
   in `/admin` (Users → roles) and skip the role step.
 - **A role isn't verification.** Every profile starts `unverified`; staff change `verification` in `/admin`.
+- **Private details live in `apps/compliance`,** apart from the sign-in account, for verifying accounts
+  (KYC) later. Gender is optional and only for reporting how many women AgriFlow reaches. The privacy notice
+  must say what's collected and why before launch.
 - **The terms version** is `TERMS_VERSION` (an environment variable, default `2026-11-draft`). Change it
   when the terms or privacy notice change materially, and everyone is asked to agree again.
+
+## Harvests (`/api/v1/production/`)
+
+Farmers record what they harvest; a cooperative's manager can record for a confirmed member (many farmers have
+no smartphone). Quantities are kept as entered, in `kg`, `tonne`, `bag` or `crate` (bags and crates give
+`kg_per_unit`, since they vary), and always also as `quantity_kg`, which every total uses. Grades are `A`, `B`,
+`C`, or empty for not graded. Periods are chosen dates (`?from=&to=`, the last three months by default), so any
+country's seasons, or growing out of season, fit.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET`/`POST production/harvests/` | The signed-in farmer's harvests in the period with `totals` by crop and grade (kg as strings); `POST` records one. 403 for an account without a farmer profile. A harvest can't be in the future. |
+| `DELETE production/harvests/<id>/` | Removes one: the farmer any of theirs, a manager those they recorded. |
+| `GET production/cooperative/harvests/` | For a cooperative's manager: its confirmed members' harvests in the period, `totals`, and per member. |
+| `POST production/cooperative/members/<membership_id>/harvests/` | The manager records a harvest for a confirmed member (404 for anyone else). |
+
+Reference photos of each grade come once there's file storage.
 
 ## Deployed (staging and prod)
 

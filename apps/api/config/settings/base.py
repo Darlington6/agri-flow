@@ -50,6 +50,8 @@ INSTALLED_APPS = [
     # — Platform Blueprint, Section 1.
     "apps.identity",
     "apps.network",
+    "apps.compliance",
+    "apps.production",
 ]
 
 AUTH_USER_MODEL = "identity.User"

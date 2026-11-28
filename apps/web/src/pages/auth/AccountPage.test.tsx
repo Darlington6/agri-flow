@@ -10,7 +10,7 @@ const phoneOnly = {
   id: 1,
   phone_number: '+250788123456',
   email: null,
-  display_name: 'Abena',
+  display_name: 'Aline',
   country: 'RW',
   language: 'en',
   roles: [],
@@ -31,6 +31,7 @@ const OPTIONS = {
   ],
   buyer_types: [{ value: 'processor', label: 'Processor' }],
   vehicle_types: [{ value: 'truck', label: 'Truck' }],
+  cooperatives: [],
 }
 
 const FARMER = {
@@ -93,9 +94,9 @@ describe('AccountPage contacts', () => {
     expect(screen.queryByRole('button', { name: 'Add phone number' })).not.toBeInTheDocument()
   })
 
-  it('links the logo to the account home', async () => {
+  it('links back to the account home', async () => {
     renderAccount(phoneOnly)
-    expect(await screen.findByRole('link', { name: 'AgriFlow home' })).toHaveAttribute('href', '/home')
+    expect(await screen.findByRole('link', { name: 'Home' })).toHaveAttribute('href', '/home')
   })
 
   it('lists the chosen roles with their verification, and roles given by AgriFlow', async () => {
@@ -132,6 +133,7 @@ describe('AccountPage contacts', () => {
         district: 'Musanze',
         crops: ['maize', 'beans'],
         farm_size_hectares: null,
+        cooperative_id: null,
         cooperative_name: '',
       },
     })
@@ -158,7 +160,7 @@ describe('AccountPage contacts', () => {
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
     expect(calls).toContainEqual({
       path: '/api/v1/auth/me/',
-      body: { display_name: 'Abena', country: 'RW', language: 'rw' },
+      body: { display_name: 'Aline', country: 'RW', language: 'rw' },
     })
   })
 
