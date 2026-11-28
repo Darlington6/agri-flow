@@ -78,6 +78,7 @@ function App() {
             <Stack.Protected guard={signedIn && !settingUp}>
               <Stack.Screen name="home" />
               <Stack.Screen name="members" />
+              <Stack.Screen name="harvests" />
             </Stack.Protected>
             <Stack.Screen name="auth/google" />
           </Stack>

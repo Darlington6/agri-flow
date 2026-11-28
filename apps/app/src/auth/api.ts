@@ -4,6 +4,7 @@
 // never signs anyone out. Only the API saying the session is over does.
 
 import { API_URL } from '@/lib/config'
+import type { CropTotal, HarvestRecord, NewHarvest, Period } from '@/production/harvests'
 
 import { clearSession, currentTokens, saveTokens } from './session'
 import type {
@@ -204,6 +205,48 @@ export function getCooperativeMembers() {
 /** Confirms a farmer as a member, or declines them (removing a member declines them too). */
 export function decideMembership(id: number, status: 'confirmed' | 'declined') {
   return request<Member>(`/api/v1/network/cooperative/members/${id}/`, post({ status }))
+}
+
+// ── Harvests ────────────────────────────────────────────────────────────
+
+export interface HarvestPeriodResult {
+  from: string
+  to: string
+  totals: CropTotal[]
+}
+
+export interface MemberHarvests {
+  membership_id: number
+  name: string
+  kg: string
+  harvests: HarvestRecord[]
+}
+
+/** The signed-in farmer's harvests in a period, with totals by crop and grade. */
+export function getHarvests(period: Period) {
+  return request<HarvestPeriodResult & { harvests: HarvestRecord[] }>(
+    `/api/v1/production/harvests/?from=${period.from}&to=${period.to}`,
+  )
+}
+
+export function recordHarvest(harvest: NewHarvest) {
+  return request<HarvestRecord>('/api/v1/production/harvests/', post(harvest))
+}
+
+export function removeHarvest(id: number) {
+  return request<void>(`/api/v1/production/harvests/${id}/`, { method: 'DELETE' })
+}
+
+/** A cooperative's confirmed members' harvests in a period, for its manager. */
+export function getCooperativeHarvests(period: Period) {
+  return request<HarvestPeriodResult & { cooperative: string; members: MemberHarvests[] }>(
+    `/api/v1/production/cooperative/harvests/?from=${period.from}&to=${period.to}`,
+  )
+}
+
+/** The cooperative's manager records a harvest for a confirmed member. */
+export function recordMemberHarvest(membershipId: number, harvest: NewHarvest) {
+  return request<HarvestRecord>(`/api/v1/production/cooperative/members/${membershipId}/harvests/`, post(harvest))
 }
 
 export function getSetupOptions(country: string) {
