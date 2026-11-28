@@ -21,9 +21,12 @@ import {
   marketplaceListings as seedListings,
   deliveryJobs as seedDeliveryJobs,
   farmerById,
+  cropById,
   CROP_CYCLE_DAYS,
 } from '@/data'
+import { seedHarvestRecords, type DemoHarvestRecord } from '@/data/harvestRecords'
 import { addDays } from '@/lib/date'
+import { kgPerUnit, type NewHarvest } from '@/lib/harvests'
 
 // Everything a real backend would own once it exists: contracts, demand
 // requests, match requests (a farmer offering to fulfill part of a
@@ -73,6 +76,7 @@ interface PlatformDataValue {
   deliveryJobs: DeliveryJob[]
   messages: ChatMessage[]
   kycOverrides: Record<string, KycStatus>
+  harvestRecords: DemoHarvestRecord[]
 
   createDemandRequest: (demand: DemandRequest) => void
   requestToSupply: (input: RequestToSupplyInput) => void
@@ -84,6 +88,9 @@ interface PlatformDataValue {
   assignDeliveryPartner: (jobId: string, partnerId: string) => void
   setDeliveryStatus: (jobId: string, status: DeliveryJobStatus) => void
   sendMessage: (contractId: string, senderRole: ChatMessage['senderRole'], senderName: string, text: string) => void
+  /** Records a harvest for a farmer, as them or as their cooperative. */
+  recordHarvest: (farmerId: string, harvest: NewHarvest, recordedByFarmer: boolean) => void
+  removeHarvest: (id: number) => void
 }
 
 const PlatformDataContext = createContext<PlatformDataValue | null>(null)
@@ -109,6 +116,27 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
   const [deliveryJobs, setDeliveryJobs] = useState<DeliveryJob[]>(seedDeliveryJobs)
   const [messages, setMessages] = useState<ChatMessage[]>(SEED_MESSAGES)
   const [kycOverrides, setKycOverrides] = useState<Record<string, KycStatus>>({})
+  const [harvestRecords, setHarvestRecords] = useState<DemoHarvestRecord[]>(seedHarvestRecords)
+
+  const recordHarvest = useCallback((farmerId: string, harvest: NewHarvest, recordedByFarmer: boolean) => {
+    setHarvestRecords((prev) => [
+      {
+        ...harvest,
+        id: Math.max(0, ...prev.map((h) => h.id)) + 1,
+        farmerId,
+        crop_label: cropById(harvest.crop)?.name ?? harvest.crop,
+        kg_per_unit: String(kgPerUnit(harvest.unit, harvest.kg_per_unit) ?? 1),
+        quantity_kg: (Number(harvest.quantity) * (kgPerUnit(harvest.unit, harvest.kg_per_unit) ?? 1)).toFixed(2),
+        recorded_by_farmer: recordedByFarmer,
+        created_at: today(),
+      },
+      ...prev,
+    ])
+  }, [])
+
+  const removeHarvest = useCallback((id: number) => {
+    setHarvestRecords((prev) => prev.filter((h) => h.id !== id))
+  }, [])
 
   const createDemandRequest = useCallback((demand: DemandRequest) => {
     setDemandRequests((prev) => [demand, ...prev])
@@ -260,6 +288,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       deliveryJobs,
       messages,
       kycOverrides,
+      harvestRecords,
       createDemandRequest,
       requestToSupply,
       confirmMatchRequest,
@@ -270,6 +299,8 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       assignDeliveryPartner,
       setDeliveryStatus,
       sendMessage,
+      recordHarvest,
+      removeHarvest,
     }),
     [
       contracts,
@@ -281,6 +312,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       deliveryJobs,
       messages,
       kycOverrides,
+      harvestRecords,
       createDemandRequest,
       requestToSupply,
       confirmMatchRequest,
@@ -291,6 +323,9 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       assignDeliveryPartner,
       setDeliveryStatus,
       sendMessage,
+      harvestRecords,
+      recordHarvest,
+      removeHarvest,
     ],
   )
 

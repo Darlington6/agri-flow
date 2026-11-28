@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Clock, Plus, Users } from 'lucide-react'
+import { Clock, Plus, Users, Wheat } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { AccountShell } from '@/components/layout/AccountShell'
 import { PageLoading } from '@/components/layout/PageLoading'
@@ -95,6 +95,12 @@ function Home() {
                 {profile.role === 'farmer' && profile.cooperative && (
                   <p className="mt-3 text-sm text-ink-700">{membershipLine(profile.cooperative)}</p>
                 )}
+                {profile.role === 'farmer' && (
+                  <Link to="/harvests" className={`${buttonClasses('outline', 'md')} mt-3`}>
+                    <Wheat className="h-4 w-4" aria-hidden />
+                    Your harvests
+                  </Link>
+                )}
                 {profile.role === 'cooperative' && (
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm text-ink-700">{membersLine(profile.members)}</p>
@@ -104,6 +110,10 @@ function Home() {
                     >
                       <Users className="h-4 w-4" aria-hidden />
                       {profile.members.pending ? 'Confirm members' : 'See members'}
+                    </Link>
+                    <Link to="/harvests" className={buttonClasses('outline', 'md')}>
+                      <Wheat className="h-4 w-4" aria-hidden />
+                      Members’ harvests
                     </Link>
                   </div>
                 )}

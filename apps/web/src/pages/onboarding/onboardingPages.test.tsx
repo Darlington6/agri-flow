@@ -9,6 +9,7 @@ import { SignInPage } from '@/pages/auth/SignInPage'
 import { WelcomePage } from './WelcomePage'
 import { HomePage } from './HomePage'
 import { MembersPage } from './MembersPage'
+import { HarvestsPage } from './HarvestsPage'
 
 const NEW_USER = {
   id: 7,
@@ -81,6 +82,7 @@ function renderAt(path: string, answers: Answers, signedIn = true) {
           <Route path="/welcome" element={<WelcomePage />} />
           <Route path="/home" element={<HomePage />} />
           <Route path="/members" element={<MembersPage />} />
+          <Route path="/harvests" element={<HarvestsPage />} />
         </Routes>
       </MemoryRouter>
     </AuthProvider>,
@@ -292,6 +294,107 @@ describe('account setup pages', () => {
         },
       })
       expect(await screen.findByRole('alert')).toHaveTextContent('Only a cooperative’s manager can see its members.')
+    })
+  })
+
+  describe('harvests', () => {
+    const OPTIONS = {
+      country: 'RW',
+      regions: [],
+      crops: [
+        { value: 'beans', label: 'Beans' },
+        { value: 'maize', label: 'Maize' },
+      ],
+      buyer_types: [],
+      vehicle_types: [],
+      cooperatives: [],
+    }
+    const harvest = (fields: Record<string, unknown> = {}) => ({
+      id: 1,
+      crop: 'maize',
+      crop_label: 'Maize',
+      quantity: '30.00',
+      unit: 'bag',
+      kg_per_unit: '100.00',
+      quantity_kg: '3000.00',
+      grade: 'A',
+      harvested_on: '2026-11-20',
+      note: '',
+      recorded_by_farmer: true,
+      created_at: '',
+      ...fields,
+    })
+
+    it('a farmer sees totals for the period and records a harvest in bags', async () => {
+      const calls = renderAt('/harvests', {
+        '/api/v1/auth/me/': { body: READY },
+        '/api/v1/network/profiles/': { body: [{ ...FARMER, crops: ['maize'] }] },
+        '/api/v1/network/options/': { body: OPTIONS },
+        '/api/v1/production/harvests/': {
+          body: {
+            from: '2026-08-28',
+            to: '2026-11-27',
+            totals: [{ crop: 'maize', crop_label: 'Maize', kg: '3000.00', by_grade: { A: '3000.00' } }],
+            harvests: [harvest()],
+          },
+        },
+        'POST /api/v1/production/harvests/': { status: 201, body: harvest({ id: 2 }) },
+      })
+      expect(await screen.findByRole('heading', { name: 'Your harvests' })).toBeInTheDocument()
+      expect(await screen.findByText('3 t')).toBeInTheDocument()
+      expect(screen.getByText('Grade A: 3 t')).toBeInTheDocument()
+      expect(screen.getByText('Maize: 30 bags of 100 kg (3 t)')).toBeInTheDocument()
+
+      // The farmer's own crops come first.
+      expect(screen.getByLabelText('Crop')).toHaveValue('maize')
+      await userEvent.click(screen.getByLabelText('Bags'))
+      await userEvent.type(screen.getByLabelText('Number of bags'), '12')
+      await userEvent.type(screen.getByLabelText('kg in each bag'), '50')
+      expect(screen.getByText('600 kg in all.')).toBeInTheDocument()
+      await userEvent.click(screen.getByLabelText('Grade B'))
+      await userEvent.click(screen.getByRole('button', { name: 'Record harvest' }))
+      expect(await screen.findByText('Harvest recorded.')).toBeInTheDocument()
+      expect(calls).toContainEqual(
+        expect.objectContaining({
+          path: '/api/v1/production/harvests/',
+          method: 'POST',
+          body: expect.objectContaining({ crop: 'maize', quantity: '12', unit: 'bag', kg_per_unit: '50', grade: 'B' }),
+        }),
+      )
+    })
+
+    it('a cooperative’s manager sees members’ harvests and records for one', async () => {
+      const MANAGER = { ...READY, roles: [{ slug: 'cooperative', name: 'Cooperative' }] }
+      const calls = renderAt('/harvests', {
+        '/api/v1/auth/me/': { body: MANAGER },
+        '/api/v1/network/profiles/': {
+          body: [
+            { role: 'cooperative', name: 'Abahuzamugambi', crops: ['beans'], members: { confirmed: 1, pending: 0 } },
+          ],
+        },
+        '/api/v1/network/options/': { body: OPTIONS },
+        '/api/v1/production/cooperative/harvests/': {
+          body: {
+            from: '2026-08-28',
+            to: '2026-11-27',
+            cooperative: 'Abahuzamugambi',
+            totals: [{ crop: 'maize', crop_label: 'Maize', kg: '3000.00', by_grade: { A: '3000.00' } }],
+            members: [{ membership_id: 5, name: 'Aline U.', kg: '3000.00', harvests: [harvest()] }],
+          },
+        },
+        'POST /api/v1/production/cooperative/members/5/harvests/': { status: 201, body: harvest({ id: 3 }) },
+      })
+      expect(await screen.findByRole('heading', { name: 'Abahuzamugambi: members’ harvests' })).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Record for Aline U.' }))
+      await userEvent.type(screen.getByLabelText('Quantity (kg)'), '250')
+      await userEvent.click(screen.getAllByRole('button', { name: 'Record for Aline U.' }).at(-1)!)
+      expect(await screen.findByText('Harvest recorded.')).toBeInTheDocument()
+      expect(calls).toContainEqual(
+        expect.objectContaining({
+          path: '/api/v1/production/cooperative/members/5/harvests/',
+          body: expect.objectContaining({ crop: 'beans', quantity: '250', unit: 'kg' }),
+        }),
+      )
     })
   })
 })
