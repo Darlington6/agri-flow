@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "apps.identity",
     "apps.network",
     "apps.compliance",
+    "apps.production",
 ]
 
 AUTH_USER_MODEL = "identity.User"
