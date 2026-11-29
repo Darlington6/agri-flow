@@ -151,9 +151,12 @@ export function verifyPhoneCode(phoneNumber: string, code: string) {
   return request<SignedIn>('/api/v1/auth/otp/verify/', post({ phone_number: phoneNumber, code }))
 }
 
-/** `credential`: the ID token Google sent back; `nonce`: the one we put in the request. */
-export function signInWithGoogle(credential: string, nonce: string) {
-  return request<SignedIn>('/api/v1/auth/google/', post({ credential, nonce }))
+/**
+ * `credential`: the ID token Google sent back; `nonce`: the one the web build
+ * put in its request (Google's sign-in on the device hands the token over directly).
+ */
+export function signInWithGoogle(credential: string, nonce?: string) {
+  return request<SignedIn>('/api/v1/auth/google/', post(nonce ? { credential, nonce } : { credential }))
 }
 
 export function getMe() {
