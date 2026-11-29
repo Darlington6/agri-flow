@@ -134,6 +134,12 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Added
 
+- Continue with Google in the Expo app on iOS and Android, with Google's own sign-in on the device
+  (`@react-native-google-signin/google-signin`). It needs a development or store build, made with EAS
+  (`apps/app/eas.json`: development, simulator, preview and production profiles), so the button stays hidden
+  in Expo Go. The app is `com.agriflow.app` on both; `app.config.ts` adds the iOS client's URL scheme. The API
+  accepts the device's tokens without a nonce, for any client in `GOOGLE_CLIENT_IDS`, which now includes the
+  iOS client by default.
 - Accounts set up for farmers without a smartphone (API, web app `/set-up-farmers`, the web demo's Cooperative
   and Field Agent roles, Expo app): a cooperative's manager or a field agent enters who the farmer is (as on their
   ID, private), their phone if they have one, and their farm, and records their agreement, by a code texted to
