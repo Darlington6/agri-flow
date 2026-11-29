@@ -69,6 +69,10 @@ totals by crop and grade for a period they choose; a cooperative's manager sees 
 and records for members without a phone (`src/screens/harvests`, rules in `src/production/harvests.ts`, a copy
 of the web app's). Dates are typed as day, month and year (`DateField`), the same on every platform.
 
+**Setting up accounts for farmers.** Cooperative managers and field agents set up accounts for farmers without a
+smartphone (`src/screens/assisted`): who they are, their phone if any, their farm, and their agreement, by a code
+they read out or a signed paper form (printed with `expo-print`, photographed with `expo-image-picker`).
+
 **Offline.** The session (the API's two tokens) and the account's details are saved in secure storage: the
 keychain on iOS, the keystore on Android, `localStorage` on the web. The app opens signed in from them straight
 away, then checks with the API in the background, and again whenever the app comes back to the front. No

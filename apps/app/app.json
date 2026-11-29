@@ -44,6 +44,14 @@
         {
           "enforceContrast": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "AgriFlow uses your photos so you can add a picture of a farmer's signed agreement form.",
+          "cameraPermission": "AgriFlow uses the camera so you can take a picture of a farmer's signed agreement form.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

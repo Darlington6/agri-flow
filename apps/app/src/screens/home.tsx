@@ -50,6 +50,12 @@ export function Home() {
       <Text>{t('home.ready.body')}</Text>
 
       {profiles?.length === 0 && <Text>{t('home.staff', { roles: user.roles.map((r) => r.name).join(', ') })}</Text>}
+      {user.roles.some((r) => r.slug === 'field_agent') ? (
+        <>
+          <Text>{t('home.fieldAgent')}</Text>
+          <Button label={t('assisted.start')} onPress={() => router.push('/set-up-farmers')} />
+        </>
+      ) : null}
       {profiles?.map((profile) => (
         <RoleCard key={profile.role} profile={profile} />
       ))}
@@ -100,6 +106,7 @@ function RoleCard({ profile }: { profile: Profile }) {
             onPress={() => router.push('/members')}
           />
           <Button variant="secondary" label={t('home.membersHarvests')} onPress={() => router.push('/harvests')} />
+          <Button variant="secondary" label={t('assisted.start')} onPress={() => router.push('/set-up-farmers')} />
         </>
       ) : null}
       {profile.role === 'farmer' && profile.cooperative ? (

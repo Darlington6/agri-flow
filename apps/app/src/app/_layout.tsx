@@ -79,6 +79,7 @@ function App() {
               <Stack.Screen name="home" />
               <Stack.Screen name="members" />
               <Stack.Screen name="harvests" />
+              <Stack.Screen name="set-up-farmers" />
             </Stack.Protected>
             <Stack.Screen name="auth/google" />
           </Stack>
