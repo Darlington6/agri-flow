@@ -233,3 +233,12 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+
+# Uploaded files (photos of signed consent forms). Locally they're saved
+# under MEDIA_ROOT and never served publicly: staff open them through
+# /admin. Deployed servers (Render's free plan) lose files on restart, so
+# uploads stay off there until file storage (R2, S3, ...) is chosen.
+MEDIA_ROOT = BASE_DIR / "media"
+CONSENT_PHOTO_UPLOADS = env.bool("CONSENT_PHOTO_UPLOADS", default=False)
+CONSENT_PHOTO_MAX_BYTES = 5 * 1024 * 1024

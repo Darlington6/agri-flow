@@ -41,6 +41,7 @@ export function RoleDetailsForm<R extends SelfServeRole>({
   busyLabel = 'Saving…',
   onSubmit,
   secondary,
+  fixedCooperative,
 }: {
   role: R
   options: SetupOptions
@@ -50,6 +51,8 @@ export function RoleDetailsForm<R extends SelfServeRole>({
   onSubmit: (details: RoleDetails[R]) => Promise<void>
   /** E.g. a Back or Cancel button, shown beside the submit button. */
   secondary?: ReactNode
+  /** A farmer set up by a cooperative's manager joins that cooperative: shown, not chosen. */
+  fixedCooperative?: string
 }) {
   // The draft, as a plain record of this role's fields only (an existing
   // profile also carries its status and dates, which aren't sent back).
@@ -143,13 +146,19 @@ export function RoleDetailsForm<R extends SelfServeRole>({
               />
             )}
           </LabelledField>
-          <CooperativeField
-            cooperatives={options.cooperatives}
-            cooperativeId={d.cooperative_id as number | null}
-            typedName={d.cooperative_name as string}
-            onChange={(cooperative_id, cooperative_name) => set({ cooperative_id, cooperative_name })}
-            errors={errors}
-          />
+          {fixedCooperative ? (
+            <p className="text-sm text-ink-700">
+              They’ll be a member of <span className="font-medium">{fixedCooperative}</span>.
+            </p>
+          ) : (
+            <CooperativeField
+              cooperatives={options.cooperatives}
+              cooperativeId={d.cooperative_id as number | null}
+              typedName={d.cooperative_name as string}
+              onChange={(cooperative_id, cooperative_name) => set({ cooperative_id, cooperative_name })}
+              errors={errors}
+            />
+          )}
         </>
       )}
 

@@ -8,7 +8,9 @@ import type { CropTotal, HarvestRecord, NewHarvest, Period } from '@/production/
 
 import { clearSession, currentTokens, saveTokens } from './session'
 import type {
+  AssistedFarmer,
   CooperativeMembers,
+  NewAssistedFarmer,
   Member,
   OnboardingState,
   PersonalDetails,
@@ -83,7 +85,8 @@ async function parseError(response: Response): Promise<ApiError> {
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const tokens = currentTokens()
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    // A file upload (FormData) sets its own type, with the boundary.
+    ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(init.headers as Record<string, string>),
   }
   if (tokens) headers.Authorization = `Bearer ${tokens.access}`
@@ -247,6 +250,35 @@ export function getCooperativeHarvests(period: Period) {
 /** The cooperative's manager records a harvest for a confirmed member. */
 export function recordMemberHarvest(membershipId: number, harvest: NewHarvest) {
   return request<HarvestRecord>(`/api/v1/production/cooperative/members/${membershipId}/harvests/`, post(harvest))
+}
+
+// ── Accounts set up for farmers (assisted sign-up) ──────────────────────
+
+export function getAssistedFarmers() {
+  return request<{ photo_uploads: boolean; farmers: AssistedFarmer[] }>('/api/v1/network/assisted-farmers/')
+}
+
+export function requestConsentCode(phoneNumber: string) {
+  return request<{ debug_code?: string }>(
+    '/api/v1/network/assisted-farmers/consent-code/',
+    post({ phone_number: phoneNumber }),
+  )
+}
+
+export function setUpFarmer(farmer: NewAssistedFarmer) {
+  return request<AssistedFarmer>('/api/v1/network/assisted-farmers/', post(farmer))
+}
+
+export function addAssistedPhone(id: number, phoneNumber: string) {
+  return request<AssistedFarmer>(`/api/v1/network/assisted-farmers/${id}/phone/`, post({ phone_number: phoneNumber }))
+}
+
+/** A photo of the signed paper form: a picked or taken image (only where uploads are on). */
+export function uploadConsentForm(id: number, photo: { uri: string; name: string; type: string }) {
+  const body = new FormData()
+  // React Native sends a { uri, name, type } part as the file itself.
+  body.append('form_photo', photo as unknown as Blob)
+  return request<AssistedFarmer>(`/api/v1/network/assisted-farmers/${id}/consent-form/`, { method: 'POST', body })
 }
 
 export function getSetupOptions(country: string) {

@@ -1,10 +1,15 @@
+from django.conf import settings
 from rest_framework import status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.identity.serializers import UserSerializer
+from apps.identity.channels import DeliveryUnavailable
+from apps.identity.serializers import OtpRequestSerializer, UserSerializer
+from apps.identity.services import request_consent_code
+from apps.identity.throttles import OtpRequestThrottle
 
-from . import members, options, services
+from . import assisted, members, options, services
 from .serializers import (
     CompleteOnboardingSerializer,
     MembershipDecisionSerializer,
@@ -125,3 +130,80 @@ class MembershipDecisionView(APIView):
         except LookupError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
         return Response(members.serialize(membership))
+
+
+class AssistedFarmersView(APIView):
+    """For cooperative managers and field agents: GET the farmers whose
+    accounts they set up and still manage; POST sets one up (see assisted.py)."""
+
+    def get(self, request):
+        if not assisted.can_assist(request.user):
+            return Response(
+                {"detail": assisted.NOT_ALLOWED},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return Response(
+            {
+                "photo_uploads": settings.CONSENT_PHOTO_UPLOADS,
+                "farmers": [assisted.summary(u) for u in assisted.managed_by(request.user)],
+            }
+        )
+
+    def post(self, request):
+        try:
+            farmer = assisted.set_up(request.user, request.data, request.user.country)
+        except assisted.NotAllowed as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_403_FORBIDDEN)
+        return Response(assisted.summary(farmer), status=status.HTTP_201_CREATED)
+
+
+class AssistedConsentCodeView(APIView):
+    """POST {phone_number}: texts the farmer a code to read out, as their
+    agreement to the account being set up for them."""
+
+    throttle_classes = [OtpRequestThrottle]
+
+    def post(self, request):
+        if not assisted.can_assist(request.user):
+            return Response(
+                {"detail": assisted.NOT_ALLOWED},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        number = OtpRequestSerializer(data=request.data)
+        number.is_valid(raise_exception=True)
+        try:
+            code = request_consent_code(number.validated_data["phone_number"])
+        except DeliveryUnavailable as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(
+            {"debug_code": code} if settings.DEBUG else {}, status=status.HTTP_202_ACCEPTED
+        )
+
+
+class AssistedFarmerPhoneView(APIView):
+    """POST {phone_number}: adds a phone number to a managed account without one."""
+
+    def post(self, request, user_id: int):
+        try:
+            farmer = assisted.add_phone(request.user, user_id, request.data.get("phone_number", ""))
+        except LookupError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+        return Response(assisted.summary(farmer))
+
+
+class AssistedConsentFormView(APIView):
+    """POST multipart {form_photo}: a photo of the signed paper form."""
+
+    parser_classes = [MultiPartParser]
+
+    def post(self, request, user_id: int):
+        upload = request.FILES.get("form_photo")
+        if upload is None:
+            return Response({"form_photo": ["Choose a photo of the signed form."]}, status=400)
+        try:
+            assisted.attach_form_photo(request.user, user_id, upload)
+        except assisted.NotAllowed as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_403_FORBIDDEN)
+        except LookupError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+        return Response(assisted.summary(assisted.managed_account(request.user, user_id)))

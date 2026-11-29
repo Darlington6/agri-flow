@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Clock, Plus, Users, Wheat } from 'lucide-react'
+import { Clock, Plus, UserPlus, Users, Wheat } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { AccountShell } from '@/components/layout/AccountShell'
 import { PageLoading } from '@/components/layout/PageLoading'
@@ -70,6 +70,12 @@ function Home() {
             <p className="text-sm text-ink-700">
               Your roles ({user?.roles.map((r) => r.name).join(', ') || 'none yet'}) are managed by the AgriFlow team.
             </p>
+            {user?.roles.some((r) => r.slug === 'field_agent') && (
+              <Link to="/set-up-farmers" className={`${buttonClasses('primary', 'md')} mt-4`}>
+                <UserPlus className="h-4 w-4" aria-hidden />
+                Set up a farmer’s account
+              </Link>
+            )}
           </Card>
         ) : (
           profiles.map((profile) => {
@@ -114,6 +120,10 @@ function Home() {
                     <Link to="/harvests" className={buttonClasses('outline', 'md')}>
                       <Wheat className="h-4 w-4" aria-hidden />
                       Members’ harvests
+                    </Link>
+                    <Link to="/set-up-farmers" className={buttonClasses('outline', 'md')}>
+                      <UserPlus className="h-4 w-4" aria-hidden />
+                      Set up a farmer’s account
                     </Link>
                   </div>
                 )}

@@ -99,6 +99,13 @@ class User(AbstractBaseUser, PermissionsMixin):
     # isn't asked again on every visit.
     phone_prompted_at = models.DateTimeField(null=True, blank=True)
     onboarded_at = models.DateTimeField(null=True, blank=True)
+    # Set up for a farmer by a field agent or cooperative manager, who
+    # manages it until the farmer signs in themselves (apps/network
+    # assisted.py). A managed account may have no phone or email yet.
+    managed_by = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="managed_accounts"
+    )
+    managed_since = models.DateTimeField(null=True, blank=True)
 
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
@@ -112,9 +119,13 @@ class User(AbstractBaseUser, PermissionsMixin):
     class Meta:
         ordering = ["date_joined"]
         constraints = [
+            # Someone signs in with one of these; a farmer whose account is
+            # managed for them may have neither until a phone is added.
             models.CheckConstraint(
-                condition=models.Q(phone_number__isnull=False) | models.Q(email__isnull=False),
-                name="user_has_phone_or_email",
+                condition=models.Q(phone_number__isnull=False)
+                | models.Q(email__isnull=False)
+                | models.Q(managed_by__isnull=False),
+                name="user_has_phone_email_or_manager",
             )
         ]
 
@@ -150,6 +161,8 @@ class OtpCode(models.Model):
     class Purpose(models.TextChoices):
         SIGN_IN = "sign_in", "Sign in or sign up"
         ADD_PHONE = "add_phone", "Add a phone number"
+        # A farmer agreeing, by a code read out to whoever sets up their account.
+        CONSENT = "consent", "Agree to an account set up for them"
 
     phone_number = models.CharField(max_length=20)
     purpose = models.CharField(max_length=20, choices=Purpose.choices, default=Purpose.SIGN_IN)

@@ -105,7 +105,24 @@ def verify_otp(phone_number: str, code: str):
     ValueError on failure.
     """
     _check_otp(phone_number, code, OtpCode.Purpose.SIGN_IN)
-    return _get_or_create(phone_number=phone_number)
+    user, created = _get_or_create(phone_number=phone_number)
+    if user.managed_by_id:
+        # A farmer whose account was set up for them takes it over by
+        # signing in with their own phone: it's theirs from now on.
+        user.managed_by = None
+        user.save(update_fields=["managed_by"])
+    return user, created
+
+
+def request_consent_code(phone_number: str) -> str:
+    """Texts a farmer a code to read out to the field agent or cooperative
+    manager setting up their account. Returned for DEBUG use only."""
+    return _send_otp(phone_number, OtpCode.Purpose.CONSENT)
+
+
+def check_consent_code(phone_number: str, code: str) -> None:
+    """Raises ValueError unless it's the latest code texted for consent."""
+    _check_otp(phone_number, code, OtpCode.Purpose.CONSENT)
 
 
 def request_phone_add(user, phone_number: str) -> str:

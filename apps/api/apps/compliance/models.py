@@ -11,6 +11,7 @@ can contact them and check they agree.
 """
 
 from datetime import date
+from uuid import uuid4
 
 from django.conf import settings
 from django.db import models
@@ -64,3 +65,38 @@ class PersonalDetails(models.Model):
     @property
     def is_minor(self) -> bool:
         return age_on(self.date_of_birth, date.today()) < ADULT_AGE
+
+
+def consent_form_path(consent, filename: str) -> str:
+    """Kept apart from anything served publicly; the name says nothing personal."""
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"
+    return f"consent-forms/{uuid4().hex}.{extension}"
+
+
+class AssistedConsent(models.Model):
+    """How a farmer agreed to an account a field agent or cooperative
+    manager set up for them: a code texted to their phone and read out, or
+    a signed paper form (optionally photographed). Private, like their ID
+    details: staff see it in /admin, nobody else."""
+
+    class Method(models.TextChoices):
+        SMS_CODE = "sms_code", "Code texted to their phone"
+        PAPER = "paper", "Signed paper form"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="assisted_consent"
+    )
+    method = models.CharField(max_length=20, choices=Method.choices)
+    terms_version = models.CharField(max_length=40)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    # A photo (or PDF) of the signed form, where file uploads are switched on.
+    form_photo = models.FileField(upload_to=consent_form_path, blank=True)
+
+    class Meta:
+        verbose_name = "assisted consent"
+
+    def __str__(self) -> str:
+        return f"{self.user} ({self.get_method_display()})"

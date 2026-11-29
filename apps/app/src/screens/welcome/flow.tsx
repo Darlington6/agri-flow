@@ -205,7 +205,7 @@ export function OnboardingFlow({
 }
 
 /** What's entered on the first step, kept by the flow so going back shows it. */
-interface About {
+export interface About {
   legalName: string
   publicName: string
   /** Edited by hand: stop suggesting one from the full name. */
@@ -226,16 +226,22 @@ const GENDERS: Gender[] = ['woman', 'man', 'prefer_not_to_say']
  * Who they are, exactly as on their ID (kept private, for verification
  * later), and the shorter name other people see, suggested from it.
  */
-function AboutStep({
+export function AboutStep({
   about,
   setAbout,
   guardianPhone,
   onDone,
+  onSave,
+  forSomeoneElse = false,
 }: {
   about: About
   setAbout: (about: About) => void
   guardianPhone: PhoneFieldState
   onDone: () => void
+  /** Where the answers go; by default the signed-in account's own details. */
+  onSave?: (personal: PersonalDetails, publicName: string) => Promise<void>
+  /** Filled in for a farmer by their cooperative or a field agent: "their", not "your". */
+  forSomeoneElse?: boolean
 }) {
   const { t } = useI18n()
   const auth = useAuth()
@@ -258,15 +264,17 @@ function AboutStep({
     const born = birthDate(about.day, about.month, about.year)
     if ('error' in born) return setBirthError(t(`welcome.name.birth.${born.error}`))
     setBirthError(null)
+    const personal: PersonalDetails = {
+      legal_name: about.legalName.trim(),
+      date_of_birth: born.value,
+      gender: about.gender,
+      guardian_name: minor ? about.guardianName.trim() : '',
+      guardian_relationship: minor ? about.guardianRelationship : '',
+      guardian_phone: minor ? guardianPhone.value : '',
+    }
     void save.run(async () => {
-      await api.savePersonalDetails({
-        legal_name: about.legalName.trim(),
-        date_of_birth: born.value,
-        gender: about.gender,
-        guardian_name: minor ? about.guardianName.trim() : '',
-        guardian_relationship: minor ? about.guardianRelationship : '',
-        guardian_phone: minor ? guardianPhone.value : '',
-      })
+      if (onSave) return onSave(personal, about.publicName.trim())
+      await api.savePersonalDetails(personal)
       await auth.updateAccount({ display_name: about.publicName.trim() })
     }, onDone)
   }
@@ -276,7 +284,7 @@ function AboutStep({
     <>
       <TextField
         label={t('welcome.name.label')}
-        hint={t('welcome.name.hint')}
+        hint={t(forSomeoneElse ? 'assisted.name.hint' : 'welcome.name.hint')}
         autoComplete="name"
         textContentType="name"
         autoCapitalize="words"
@@ -338,7 +346,7 @@ function AboutStep({
           </Text>
         ) : (
           <Text variant="small" color="muted">
-            {t('welcome.name.birthHint')}
+            {t(forSomeoneElse ? 'assisted.name.birthHint' : 'welcome.name.birthHint')}
           </Text>
         )}
       </View>
@@ -355,7 +363,7 @@ function AboutStep({
       </Text>
       {minor && (
         <View style={[styles.guardian, { borderColor: palette.border }]}>
-          <Text>{t('welcome.guardian.intro')}</Text>
+          <Text>{t(forSomeoneElse ? 'assisted.guardian.intro' : 'welcome.guardian.intro')}</Text>
           <TextField
             label={t('welcome.guardian.name')}
             autoCapitalize="words"
@@ -364,7 +372,7 @@ function AboutStep({
             onChangeText={(guardianName) => set({ guardianName })}
           />
           <ChipGroup
-            legend={t('welcome.guardian.relationship')}
+            legend={t(forSomeoneElse ? 'assisted.guardian.relationship' : 'welcome.guardian.relationship')}
             single
             options={RELATIONSHIPS.map((value) => ({ value, label: t(`welcome.guardian.relationship.${value}`) }))}
             value={about.guardianRelationship ? [about.guardianRelationship] : []}

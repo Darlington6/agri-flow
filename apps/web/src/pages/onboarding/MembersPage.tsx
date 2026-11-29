@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Check, Phone, X } from 'lucide-react'
+import { ArrowLeft, Check, Phone, UserPlus, X } from 'lucide-react'
 import { AccountShell } from '@/components/layout/AccountShell'
 import { PageLoading } from '@/components/layout/PageLoading'
 import { RequireAccount } from '@/components/layout/RequireAccount'
@@ -64,10 +64,16 @@ function Members() {
   return (
     <AccountShell title={data ? `${data.cooperative.name} members` : 'Members'}>
       <div className="flex w-full max-w-2xl flex-col gap-4">
-        <Link to="/home" className={`${buttonClasses('ghost', 'md')} self-start`}>
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          Home
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link to="/home" className={buttonClasses('ghost', 'md')}>
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            Home
+          </Link>
+          <Link to="/set-up-farmers" className={buttonClasses('outline', 'md')}>
+            <UserPlus className="h-4 w-4" aria-hidden />
+            Set up a farmer’s account
+          </Link>
+        </div>
         {error ? (
           <Card className="text-center">
             <p role="alert" className="text-sm text-status-risk">
@@ -115,7 +121,8 @@ function Members() {
                 </ul>
               ) : (
                 <p className="mt-1 text-sm text-ink-600">
-                  No members on AgriFlow yet. Ask your farmers to choose your cooperative when they sign up.
+                  No members on AgriFlow yet. Ask your farmers to choose your cooperative when they sign up, or set up
+                  accounts for those without a smartphone.
                 </p>
               )}
             </Card>

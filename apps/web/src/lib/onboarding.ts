@@ -143,6 +143,15 @@ export function isMinor(dateOfBirth: string, today: Date = new Date()): boolean 
   return age < ADULT_AGE
 }
 
+/** The same step, filled in for a farmer by their cooperative or a field agent. */
+export const ABOUT_THEM = {
+  nameHint: 'Exactly as on their national ID or passport. Only our team sees it, to verify the account.',
+  birthDateHint: 'As on their ID. Only our team sees it.',
+  guardianIntro:
+    'They’re under 18, so a parent or guardian needs to agree to them using AgriFlow. Our team will contact them.',
+  relationship: 'Who they are to the farmer',
+}
+
 export const GENDERS: { value: Gender; label: string }[] = [
   { value: 'woman', label: 'Woman' },
   { value: 'man', label: 'Man' },

@@ -1,6 +1,10 @@
 from django.urls import path
 
 from .views import (
+    AssistedConsentCodeView,
+    AssistedConsentFormView,
+    AssistedFarmerPhoneView,
+    AssistedFarmersView,
     CompleteOnboardingView,
     CooperativeMembersView,
     MembershipDecisionView,
@@ -22,6 +26,22 @@ urlpatterns = [
         "network/cooperative/members/<int:membership_id>/",
         MembershipDecisionView.as_view(),
         name="cooperative-member",
+    ),
+    path("network/assisted-farmers/", AssistedFarmersView.as_view(), name="assisted-farmers"),
+    path(
+        "network/assisted-farmers/consent-code/",
+        AssistedConsentCodeView.as_view(),
+        name="assisted-consent-code",
+    ),
+    path(
+        "network/assisted-farmers/<int:user_id>/phone/",
+        AssistedFarmerPhoneView.as_view(),
+        name="assisted-farmer-phone",
+    ),
+    path(
+        "network/assisted-farmers/<int:user_id>/consent-form/",
+        AssistedConsentFormView.as_view(),
+        name="assisted-consent-form",
     ),
     path("onboarding/", OnboardingView.as_view(), name="onboarding"),
     path("onboarding/skip-phone/", SkipPhoneView.as_view(), name="onboarding-skip-phone"),

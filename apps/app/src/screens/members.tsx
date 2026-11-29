@@ -70,6 +70,7 @@ export function Members() {
       <Text variant="title">
         {data ? t('members.title', { name: data.cooperative.name }) : t('members.titlePlain')}
       </Text>
+      <Button variant="secondary" label={t('assisted.start')} onPress={() => router.push('/set-up-farmers')} />
       {error ? (
         <>
           <Message tone="risk">{error}</Message>
