@@ -19,7 +19,13 @@ class UserManager(BaseUserManager):
         return super().get_by_natural_key(tidy(username) if username else username)
 
     def _create_user(self, phone_number: str | None = None, **extra_fields):
-        if not phone_number and not extra_fields.get("email"):
+        # An account set up for a farmer by someone who manages it may
+        # have neither until a phone number is added.
+        if (
+            not phone_number
+            and not extra_fields.get("email")
+            and not extra_fields.get("managed_by")
+        ):
             raise ValueError("Users must have a phone number or an email.")
         user = self.model(phone_number=phone_number, **extra_fields)
         user.set_unusable_password()

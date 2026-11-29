@@ -116,6 +116,24 @@ phone number (optional), and agreeing to the terms and privacy notice.
 - **The terms version** is `TERMS_VERSION` (an environment variable, default `2026-11-draft`). Change it
   when the terms or privacy notice change materially, and everyone is asked to agree again.
 
+## Accounts set up for farmers (`/api/v1/network/assisted-farmers/`)
+
+Many farmers have no smartphone. A cooperative's manager, or a field agent (staff role `field_agent`, anywhere in
+their country), sets the account up with them; the account records who manages it (`User.managed_by`) until the
+farmer signs in with their own phone number, which hands it over. A managed account may have no phone or email
+yet.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET assisted-farmers/` | The farmers this person set up and still manages, and `photo_uploads` (whether form photos can be stored here). 403 for anyone else. |
+| `POST assisted-farmers/consent-code/` | `{phone_number}`: texts the farmer a code to read out (`debug_code` only with DEBUG). |
+| `POST assisted-farmers/` | `{display_name, phone_number?, personal, farm, cooperative_id?, consent_method, consent_code? / signed_paper_form?}`: sets up the account, private details, farm and agreement in one go (the same rules as signing up). A manager's farmers join their cooperative, confirmed; a field agent picks one or none. |
+| `POST assisted-farmers/<id>/phone/` | Adds a phone number to a managed account without one. |
+| `POST assisted-farmers/<id>/consent-form/` | Multipart `form_photo`: a photo (or PDF, up to 5 MB) of the signed paper form. Only where `CONSENT_PHOTO_UPLOADS` is on: locally (saved under `apps/api/media/`, never served publicly; staff open it in `/admin`), off on deployed servers until file storage is chosen. |
+
+The agreement (`compliance.AssistedConsent`) is private like the ID details. The paper form's wording is a draft
+for legal review, like the privacy notice.
+
 ## Harvests (`/api/v1/production/`)
 
 Farmers record what they harvest; a cooperative's manager can record for a confirmed member (many farmers have
