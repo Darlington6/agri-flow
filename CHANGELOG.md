@@ -134,6 +134,15 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Added
 
+- Accounts set up for farmers without a smartphone (API, web app `/set-up-farmers`, the web demo's Cooperative
+  and Field Agent roles, Expo app): a cooperative's manager or a field agent enters who the farmer is (as on their
+  ID, private), their phone if they have one, and their farm, and records their agreement, by a code texted to
+  their phone and read out, or a printed paper form they sign or thumbprint, photographed. The farmer joins the
+  manager's cooperative, confirmed. The account shows who manages it until the farmer signs in with their own
+  phone, which hands it over; managers can add a phone later. A managed account may have no phone or email.
+  Form photos are saved only where uploads are on (locally for now). Migrations `identity.0009_managed_accounts`
+  and `compliance.0003_assisted_consent`. The form's wording is a draft for legal review.
+
 - Harvests (API, web app `/harvests`, Expo app, and the web demo's Harvest page): farmers record a harvest's crop,
   quantity in kg, tonnes, bags or crates (with the kg each holds), grade A, B or C or not graded, date and a
   note, and see totals by crop and grade for this month, the last 3 months, this year or chosen dates. A
