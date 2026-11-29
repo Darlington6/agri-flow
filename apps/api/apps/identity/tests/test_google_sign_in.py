@@ -153,3 +153,15 @@ def test_a_token_without_the_nonce_we_asked_for_is_refused(token_nonce):
     response = APIClient().post(URL, {"credential": token, "nonce": "n-123"}, format="json")
     assert response.status_code == 400
     assert not User.objects.exists()
+
+
+def test_the_ios_apps_tokens_are_accepted_without_a_nonce(settings):
+    # Google's sign-in on an iPhone makes the token out to the iOS client and
+    # hands it to the app directly, so there's no nonce of ours in it.
+    settings.GOOGLE_CLIENT_IDS = [CLIENT_ID, "ios-client.apps.googleusercontent.com"]
+    response = post(credential(aud="ios-client.apps.googleusercontent.com"))
+    assert response.status_code == 200
+
+
+def test_tokens_for_another_apps_client_are_refused():
+    assert post(credential(aud="someone-else.apps.googleusercontent.com")).status_code == 400
