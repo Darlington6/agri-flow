@@ -17,6 +17,7 @@ import {
   type SetupOptions,
 } from '@/lib/apiClient'
 import {
+  ABOUT_THEM,
   BIRTH_DATE_HINT,
   GENDER_HINT,
   GENDERS,
@@ -273,12 +274,14 @@ function today(): string {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 }
 
-function AboutStep({
+export function AboutStep({
   about,
   setAbout,
   guardianPhone,
   save,
   onSaved,
+  forSomeoneElse = false,
+  secondary,
 }: {
   about: About
   setAbout: (about: About) => void
@@ -286,6 +289,10 @@ function AboutStep({
   guardianPhone: PhoneField
   save: () => Promise<void>
   onSaved: () => void
+  /** Filled in for a farmer by their cooperative or a field agent: "their", not "your". */
+  forSomeoneElse?: boolean
+  /** E.g. a Back button beside Continue. */
+  secondary?: ReactNode
 }) {
   const { busy, error, run } = useSave()
   const minor = isMinor(about.dateOfBirth)
@@ -302,7 +309,7 @@ function AboutStep({
         void run(save, onSaved)
       }}
     >
-      <LabelledField label="Full name" hint={NAME_HINT}>
+      <LabelledField label="Full name" hint={forSomeoneElse ? ABOUT_THEM.nameHint : NAME_HINT}>
         {(props) => (
           <input
             {...props}
@@ -335,7 +342,7 @@ function AboutStep({
           />
         )}
       </LabelledField>
-      <LabelledField label="Date of birth" hint={BIRTH_DATE_HINT}>
+      <LabelledField label="Date of birth" hint={forSomeoneElse ? ABOUT_THEM.birthDateHint : BIRTH_DATE_HINT}>
         {(props) => (
           <input
             {...props}
@@ -376,7 +383,7 @@ function AboutStep({
       </fieldset>
       {minor && (
         <div className="flex flex-col gap-4 rounded-xl border border-ink-200 p-4">
-          <p className="text-sm text-ink-700">{GUARDIAN_INTRO}</p>
+          <p className="text-sm text-ink-700">{forSomeoneElse ? ABOUT_THEM.guardianIntro : GUARDIAN_INTRO}</p>
           <LabelledField label="Parent or guardian’s full name">
             {(props) => (
               <input
@@ -390,7 +397,9 @@ function AboutStep({
             )}
           </LabelledField>
           <fieldset>
-            <legend className="mb-2 text-xs font-medium text-ink-600">Who they are to you</legend>
+            <legend className="mb-2 text-xs font-medium text-ink-600">
+              {forSomeoneElse ? ABOUT_THEM.relationship : 'Who they are to you'}
+            </legend>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {RELATIONSHIPS.map((r) => (
                 <label
@@ -415,6 +424,7 @@ function AboutStep({
       )}
       <ErrorText messages={error ? [error] : undefined} />
       <Actions>
+        {secondary}
         <Button type="submit" disabled={busy || !ready}>
           {busy ? 'Saving…' : 'Continue'}
         </Button>
