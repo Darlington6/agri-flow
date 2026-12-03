@@ -329,7 +329,7 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
   (see Changed), so there's nothing of Google's to wait for.
 
 - Phone numbers are always stored one way (+250788123456), however they're typed. An admin made with
-  `createsuperuser` as "+250 793 440 734" used to be a different account from "+250793440734", and could only log
+  `createsuperuser` as "+250 788 123 456" used to be a different account from "+250788123456", and could only log
   in with the spaces. The admin login now accepts either, and a migration tidies numbers already saved.
 
 - Local API: it no longer fails to start with "No module named …" after a dependency is added. Its packages
