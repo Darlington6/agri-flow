@@ -151,3 +151,31 @@ export interface SetupOptions {
   /** The cooperatives on AgriFlow in this country. */
   cooperatives: CooperativeOption[]
 }
+
+// ── Accounts set up for farmers (assisted sign-up) ─────────────────────
+
+export type ConsentMethod = 'sms_code' | 'paper'
+
+/** A farmer whose account the signed-in manager or field agent set up and still manages. */
+export interface AssistedFarmer {
+  id: number
+  name: string
+  phone_number: string | null
+  region: string
+  district: string
+  cooperative: string | null
+  consent_method: ConsentMethod | null
+  has_form_photo: boolean
+  managed_since: string
+}
+
+export interface NewAssistedFarmer {
+  display_name: string
+  phone_number: string
+  personal: PersonalDetails
+  farm: Partial<FarmerDetails>
+  cooperative_id?: number | null
+  consent_method: ConsentMethod
+  consent_code?: string
+  signed_paper_form?: boolean
+}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { Search } from 'lucide-react'
-import { PageHeader, Card, Badge, RiskBadge, KycBadge, inputClass } from '@/components/ui'
+import { Search, UserPlus } from 'lucide-react'
+import { PageHeader, Card, Badge, RiskBadge, KycBadge, inputClass, buttonClasses } from '@/components/ui'
 import { cropById, dashboardMetrics } from '@/data'
 import { useSession } from '@/context/SessionContext'
 import { usePlatformData, resolveKycStatus } from '@/context/PlatformDataContext'
@@ -62,6 +62,14 @@ export function FarmersPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        actions={
+          isAgent || cooperative ? (
+            <Link to="/farmers/set-up" className={buttonClasses('primary', 'md')}>
+              <UserPlus className="h-4 w-4" aria-hidden />
+              Set up a farmer’s account
+            </Link>
+          ) : undefined
+        }
         title={cooperative ? 'Members' : 'Farmer Network'}
         subtitle={
           isAgent

@@ -246,7 +246,8 @@ async function parseError(response: Response): Promise<ApiError> {
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const tokens = getStoredTokens()
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    // A file upload (FormData) sets its own type, with the boundary.
+    ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(init.headers as Record<string, string>),
   }
   if (tokens) headers.Authorization = `Bearer ${tokens.access}`
@@ -462,6 +463,63 @@ export function recordMemberHarvest(membershipId: number, harvest: NewHarvest) {
     method: 'POST',
     body: JSON.stringify(harvest),
   })
+}
+
+// ── Accounts set up for farmers (assisted sign-up) ──────────────────────
+
+export type ConsentMethod = 'sms_code' | 'paper'
+
+/** A farmer whose account the signed-in manager or field agent set up and still manages. */
+export interface AssistedFarmer {
+  id: number
+  name: string
+  phone_number: string | null
+  region: string
+  district: string
+  cooperative: string | null
+  consent_method: ConsentMethod | null
+  has_form_photo: boolean
+  managed_since: string
+}
+
+export interface NewAssistedFarmer {
+  display_name: string
+  phone_number: string
+  personal: PersonalDetails
+  farm: Partial<FarmerDetails>
+  cooperative_id?: number | null
+  consent_method: ConsentMethod
+  consent_code?: string
+  signed_paper_form?: boolean
+}
+
+export function getAssistedFarmers() {
+  return request<{ photo_uploads: boolean; farmers: AssistedFarmer[] }>('/api/v1/network/assisted-farmers/')
+}
+
+export function requestConsentCode(phoneNumber: string) {
+  return request<{ debug_code?: string }>('/api/v1/network/assisted-farmers/consent-code/', {
+    method: 'POST',
+    body: JSON.stringify({ phone_number: phoneNumber }),
+  })
+}
+
+export function setUpFarmer(farmer: NewAssistedFarmer) {
+  return request<AssistedFarmer>('/api/v1/network/assisted-farmers/', { method: 'POST', body: JSON.stringify(farmer) })
+}
+
+export function addAssistedPhone(id: number, phoneNumber: string) {
+  return request<AssistedFarmer>(`/api/v1/network/assisted-farmers/${id}/phone/`, {
+    method: 'POST',
+    body: JSON.stringify({ phone_number: phoneNumber }),
+  })
+}
+
+/** A photo of the signed paper form (only where uploads are on). */
+export function uploadConsentForm(id: number, photo: File) {
+  const body = new FormData()
+  body.append('form_photo', photo)
+  return request<AssistedFarmer>(`/api/v1/network/assisted-farmers/${id}/consent-form/`, { method: 'POST', body })
 }
 
 export function requestEmailAdd(email: string) {

@@ -6,6 +6,7 @@ import { Button } from '@/components/button'
 import { ChipGroup } from '@/components/chip-group'
 import { ChoiceField } from '@/components/choice-field'
 import { Message } from '@/components/message'
+import { Text } from '@/components/text'
 import { TextField } from '@/components/text-field'
 import { useI18n, type MessageKey, type Translate } from '@/i18n'
 import type { RoleDetails, SelfServeRole, SetupOptions } from '@/onboarding'
@@ -65,6 +66,7 @@ export function RoleDetailsForm<R extends SelfServeRole>({
   submitLabel,
   onSubmit,
   secondary,
+  fixedCooperative,
 }: {
   role: R
   options: SetupOptions
@@ -72,6 +74,8 @@ export function RoleDetailsForm<R extends SelfServeRole>({
   onSubmit: (details: RoleDetails[R]) => Promise<void>
   /** E.g. a Back button, under the submit button. */
   secondary?: ReactNode
+  /** A farmer set up by a cooperative's manager joins that cooperative: shown, not chosen. */
+  fixedCooperative?: string
 }) {
   const { t } = useI18n()
   const [details, setDetails] = useState<Draft>(() => ({ ...EMPTY[role] }))
@@ -185,38 +189,44 @@ export function RoleDetailsForm<R extends SelfServeRole>({
             onChangeText={(value) => set({ farm_size_hectares: value.replace(',', '.') || null })}
             error={errors.farm_size_hectares}
           />
-          <ChoiceField
-            label={t('details.cooperativeName')}
-            choices={[
-              { value: NONE, label: t('details.cooperative.none') },
-              ...options.cooperatives.map((c) => {
-                const name = [c.name, c.district || c.region].filter(Boolean).join(', ')
-                return {
-                  value: String(c.id),
-                  label: c.verified ? name : t('details.cooperative.unverified', { name }),
-                }
-              }),
-              { value: NOT_LISTED, label: t('details.cooperative.notListed') },
-            ]}
-            value={d.cooperative_id != null ? String(d.cooperative_id) : notListed ? NOT_LISTED : NONE}
-            onChange={(picked) => {
-              setNotListed(picked === NOT_LISTED)
-              if (picked === NONE) set({ cooperative_id: null, cooperative_name: '' })
-              else if (picked === NOT_LISTED) set({ cooperative_id: null })
-              else set({ cooperative_id: Number(picked), cooperative_name: '' })
-            }}
-            hint={d.cooperative_id != null ? t('details.cooperative.confirm') : undefined}
-            error={errors.cooperative_id}
-          />
-          {notListed && (
-            <TextField
-              label={t('details.cooperative.typed')}
-              maxLength={150}
-              autoCapitalize="words"
-              value={text('cooperative_name')}
-              onChangeText={(cooperative_name) => set({ cooperative_name })}
-              error={errors.cooperative_name}
-            />
+          {fixedCooperative ? (
+            <Text>{t('assisted.farm.member', { name: fixedCooperative })}</Text>
+          ) : (
+            <>
+              <ChoiceField
+                label={t('details.cooperativeName')}
+                choices={[
+                  { value: NONE, label: t('details.cooperative.none') },
+                  ...options.cooperatives.map((c) => {
+                    const name = [c.name, c.district || c.region].filter(Boolean).join(', ')
+                    return {
+                      value: String(c.id),
+                      label: c.verified ? name : t('details.cooperative.unverified', { name }),
+                    }
+                  }),
+                  { value: NOT_LISTED, label: t('details.cooperative.notListed') },
+                ]}
+                value={d.cooperative_id != null ? String(d.cooperative_id) : notListed ? NOT_LISTED : NONE}
+                onChange={(picked) => {
+                  setNotListed(picked === NOT_LISTED)
+                  if (picked === NONE) set({ cooperative_id: null, cooperative_name: '' })
+                  else if (picked === NOT_LISTED) set({ cooperative_id: null })
+                  else set({ cooperative_id: Number(picked), cooperative_name: '' })
+                }}
+                hint={d.cooperative_id != null ? t('details.cooperative.confirm') : undefined}
+                error={errors.cooperative_id}
+              />
+              {notListed && (
+                <TextField
+                  label={t('details.cooperative.typed')}
+                  maxLength={150}
+                  autoCapitalize="words"
+                  value={text('cooperative_name')}
+                  onChangeText={(cooperative_name) => set({ cooperative_name })}
+                  error={errors.cooperative_name}
+                />
+              )}
+            </>
           )}
         </>
       )}

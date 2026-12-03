@@ -26,7 +26,7 @@ interface Auth {
   verifyEmailCode: (email: string, code: string) => Promise<AuthUser>
   requestPhoneCode: (phoneNumber: string) => Promise<{ debugCode?: string }>
   verifyPhoneCode: (phoneNumber: string, code: string) => Promise<AuthUser>
-  signInWithGoogle: (credential: string, nonce: string) => Promise<AuthUser>
+  signInWithGoogle: (credential: string, nonce?: string) => Promise<AuthUser>
   /** Saves name, country or language; the account shows the API's answer. */
   updateAccount: (changes: AccountChanges) => Promise<void>
   /** Shows an account the API just sent (e.g. after finishing setup). */

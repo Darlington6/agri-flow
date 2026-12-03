@@ -19,6 +19,7 @@ class UserAdmin(DjangoUserAdmin):
         "terms_accepted_at",
         "phone_prompted_at",
     ]
+    raw_id_fields = ["managed_by"]
     fieldsets = (
         (None, {"fields": ("phone_number", "password")}),
         ("Profile", {"fields": ("email", "display_name", "country", "language", "google_sub")}),
@@ -26,6 +27,7 @@ class UserAdmin(DjangoUserAdmin):
             "Account setup",
             {"fields": ("onboarded_at", "terms_version", "terms_accepted_at", "phone_prompted_at")},
         ),
+        ("Managed for the farmer", {"fields": ("managed_by", "managed_since")}),
         ("Roles & permissions", {"fields": ("roles", "is_active", "is_staff", "is_superuser")}),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
     )
