@@ -7,6 +7,8 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Security
 
+- `cross-spawn` is held at 7.1.2 or later across the repo (GHSA-ghv9-86vm-4v8m, critical: command injection on
+  Windows). Jest, Expo and other build tools brought in 7.0.6, which stopped every PR at the CI audit.
 - `glob` and `minimatch` are held at their fixed versions (14.0.2+ and 11.0.1+) across the repo. The Expo app's
   build and test tools brought in older copies with moderate advisories, which the CI audit would have stopped.
 - Nothing of Google's loads into the app any more, so its security policy no longer allows any Google address
@@ -133,6 +135,12 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
   handling.
 
 ### Added
+
+- The site's "Request a demo" form now reaches the team. The API saves each request (`/api/v1/leads/demo-requests/`,
+  migration `leads.0001_initial`; staff see them in the admin under Leads, with a "handled" tick and notes),
+  emails the team at `DEMO_REQUEST_TO` (replying answers the person), and thanks the person by email, at most once
+  a day per address. A spam trap and a limit of 5 requests an hour per caller keep bots out. The site needs
+  `PUBLIC_API_URL` set on Vercel to send it.
 
 - Accounts set up for farmers without a smartphone (API, web app `/set-up-farmers`, the web demo's Cooperative
   and Field Agent roles, Expo app): a cooperative's manager or a field agent enters who the farmer is (as on their
@@ -321,7 +329,7 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
   (see Changed), so there's nothing of Google's to wait for.
 
 - Phone numbers are always stored one way (+250788123456), however they're typed. An admin made with
-  `createsuperuser` as "+250 793 440 734" used to be a different account from "+250793440734", and could only log
+  `createsuperuser` as "+250 788 123 456" used to be a different account from "+250788123456", and could only log
   in with the spaces. The admin login now accepts either, and a migration tidies numbers already saved.
 
 - Local API: it no longer fails to start with "No module named …" after a dependency is added. Its packages

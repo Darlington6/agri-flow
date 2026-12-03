@@ -151,6 +151,22 @@ country's seasons, or growing out of season, fit.
 
 Reference photos of each grade come once there's file storage.
 
+## Demo requests (`/api/v1/leads/`)
+
+The public site's "Request a demo" form posts to `POST leads/demo-requests/`, without an account. It needs
+`name`, `organisation`, `role` (`buyer`, `farmerGroup`, `partner` or `other`), `country` (ISO code or `other`),
+`email` and `consent: true`; `phone`, `message` and `locale` are optional. Each request is saved (staff see
+them in the admin under Leads, with a "handled" tick and private notes) and sends two emails:
+
+- to the team, at `DEMO_REQUEST_TO` (comma-separated addresses), with Reply-To set to the person, so answering
+  is just replying. Unset, the request is still saved and an error is logged;
+- a thank-you to the person (`apps/leads/templates/leads/email/`), at most once a day per address, so the form
+  can't be used to flood someone's inbox.
+
+A filled spam trap (`website`) gets the same `201` but saves and sends nothing. Callers are limited to
+`DEMO_REQUEST_THROTTLE_RATE` (5 an hour by default). Email failures are logged, never shown: the request is
+saved either way.
+
 ## Deployed (staging and prod)
 
 Both build on `config/settings/deployed.py`, which has no fallbacks: the server refuses to start if a

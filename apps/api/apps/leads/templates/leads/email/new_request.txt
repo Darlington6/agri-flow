@@ -1,0 +1,16 @@
+{% autoescape off %}New demo request from the website
+
+Name:          {{ demo.name }}
+Organisation:  {{ demo.organisation }}
+Role:          {{ demo.get_role_display }}
+Country:       {{ demo.country }}
+Email:         {{ demo.email }}
+Phone:         {{ demo.phone|default:"(not given)" }}
+Site language: {{ demo.locale|default:"(unknown)" }}
+
+What they'd like to see:
+{{ demo.message|default:"(nothing written)" }}
+
+Reply to this email to answer them directly.
+In the admin: {{ admin_url }}
+{% endautoescape %}
