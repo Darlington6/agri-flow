@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="x-apple-disable-message-reformatting" />
+    <meta name="color-scheme" content="light" />
+    <meta name="supported-color-schemes" content="light" />
+    <title>{{ subject }}</title>
+    <style>
+      /* Only for email apps that read <style> (Apple Mail, iOS, Gmail apps):
+         phones get a little less padding. Everything else is inline. */
+      @media (max-width: 520px) {
+        .px {
+          padding-left: 24px !important;
+          padding-right: 24px !important;
+        }
+        .h1 {
+          font-size: 26px !important;
+        }
+      }
+    </style>
+  </head>
+  {% comment %}
+    Email apps support little CSS: tables for layout, inline styles, system or
+    Georgia fonts. The logo is a PNG hosted on the website (many apps block
+    images until asked, so its alt text and the wordmark beside it carry the
+    brand on their own). Colours: forest #283f2f (brand-800), gold #b2934d
+    (gold-400), cream #f5f1e6, sage #e9eeea (brand-100), ink #222f26.
+  {% endcomment %}
+  <body style="margin: 0; padding: 0; background-color: #f5f1e6; -webkit-text-size-adjust: 100%">
+    <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all">We&rsquo;ll be in touch soon to arrange your demo.</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f5f1e6">
+      <tr>
+        <td align="center" style="padding: 40px 12px">
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            style="max-width: 520px; background-color: #ffffff; border-radius: 20px; overflow: hidden"
+          >
+            <!-- Header: logo and wordmark on forest green, with a gold rule. -->
+            <tr>
+              <td class="px" style="background-color: #283f2f; padding: 28px 40px; border-bottom: 4px solid #b2934d">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td style="padding-right: 12px; vertical-align: middle">
+                      <img
+                        src="{{ logo_url }}"
+                        width="34"
+                        height="44"
+                        alt=""
+                        style="display: block; border: 0; outline: none; text-decoration: none"
+                      />
+                    </td>
+                    <td
+                      style="
+                        vertical-align: middle;
+                        font-family: Georgia, 'Times New Roman', serif;
+                        font-size: 26px;
+                        font-weight: bold;
+                        letter-spacing: -0.3px;
+                        color: #f5f1e6;
+                      "
+                    >
+                      Agri<span style="color: #d1bf98">Flow</span>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Message -->
+            <tr>
+              <td
+                class="px"
+                style="
+                  padding: 40px;
+                  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+                  color: #2b3a30;
+                "
+              >
+                <p
+                  style="
+                    margin: 0 0 10px 0;
+                    font-size: 12px;
+                    font-weight: bold;
+                    letter-spacing: 1.6px;
+                    text-transform: uppercase;
+                    color: #8a6f33;
+                  "
+                >
+                  Demo request
+                </p>
+                <h1
+                  class="h1"
+                  style="
+                    margin: 0 0 14px 0;
+                    font-family: Georgia, 'Times New Roman', serif;
+                    font-size: 30px;
+                    line-height: 1.2;
+                    font-weight: bold;
+                    color: #222f26;
+                  "
+                >
+                  Thanks, {{ name }}
+                </h1>
+                <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6">
+                  We&rsquo;ve received your request for an AgriFlow demo. Someone from our team will be in touch soon to
+                  find a time that suits you.
+                </p>
+                <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #6b756f">
+                  If you didn&rsquo;t ask for this, you can ignore this email.
+                </p>
+                <!-- Sign-off -->
+                <p style="margin: 30px 0 0 0; font-size: 16px; line-height: 1.6">
+                  Thanks for growing with us,<br />
+                  <strong style="font-family: Georgia, 'Times New Roman', serif; color: #283f2f"
+                    >The AgriFlow team</strong
+                  >
+                </p>
+              </td>
+            </tr>
+          </table>
+
+          <!-- Footer, outside the card -->
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 520px">
+            <tr>
+              <td
+                align="center"
+                style="
+                  padding: 24px 24px 0 24px;
+                  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+                  font-size: 12px;
+                  line-height: 1.6;
+                  color: #6b756f;
+                "
+              >
+                AgriFlow connects buyers with farmers through fair production contracts.<br />
+                <a href="{{ site_url }}" style="color: #435949; text-decoration: underline">Website</a>
+                &nbsp;&middot;&nbsp;
+                <a href="{{ site_url }}/privacy/" style="color: #435949; text-decoration: underline">Privacy</a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

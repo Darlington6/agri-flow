@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.network",
     "apps.compliance",
     "apps.production",
+    "apps.leads",
 ]
 
 AUTH_USER_MODEL = "identity.User"
@@ -176,6 +177,8 @@ REST_FRAMEWORK = {
         "email_link": SIGN_IN_THROTTLE_RATE,
         # Google sign-in sends nothing, but each try checks a token.
         "google": "30/hour",
+        # The site's "Request a demo" form: each one sends two emails.
+        "demo_request": env("DEMO_REQUEST_THROTTLE_RATE", default="5/hour"),
     },
 }
 
@@ -207,6 +210,11 @@ EMAIL_DELIVERY_CHANNEL = env(
     "EMAIL_DELIVERY_CHANNEL",
     default="apps.identity.channels.ConsoleEmailChannel",
 )
+
+# Who hears about requests from the site's "Request a demo" form
+# (apps/leads): comma-separated addresses. Unset, requests are still saved and
+# shown in the admin, and an error is logged.
+DEMO_REQUEST_TO = env.list("DEMO_REQUEST_TO", default=[])
 
 # The public website. Emails link to it and load the logo from it
 # (apps/site/public/email/). Change it when the real domain is live.
