@@ -134,6 +134,12 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Added
 
+- The site's "Request a demo" form now reaches the team. The API saves each request (`/api/v1/leads/demo-requests/`,
+  migration `leads.0001_initial`; staff see them in the admin under Leads, with a "handled" tick and notes),
+  emails the team at `DEMO_REQUEST_TO` (replying answers the person), and thanks the person by email, at most once
+  a day per address. A spam trap and a limit of 5 requests an hour per caller keep bots out. The site needs
+  `PUBLIC_API_URL` set on Vercel to send it.
+
 - Accounts set up for farmers without a smartphone (API, web app `/set-up-farmers`, the web demo's Cooperative
   and Field Agent roles, Expo app): a cooperative's manager or a field agent enters who the farmer is (as on their
   ID, private), their phone if they have one, and their farm, and records their agreement, by a code texted to

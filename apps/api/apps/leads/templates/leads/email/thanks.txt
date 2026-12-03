@@ -1,0 +1,13 @@
+{% autoescape off %}Thanks, {{ name }}
+
+We've received your request for an AgriFlow demo. Someone from our team will be in touch soon to find a time that suits you.
+
+If you didn't ask for this, you can ignore this email.
+
+Thanks for growing with us,
+The AgriFlow team
+
+--
+AgriFlow connects buyers with farmers through fair production contracts.
+{{ site_url }}
+{% endautoescape %}

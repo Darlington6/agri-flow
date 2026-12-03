@@ -23,4 +23,5 @@ urlpatterns = [
     path("api/v1/", include("apps.network.urls")),
     path("api/v1/", include("apps.compliance.urls")),
     path("api/v1/", include("apps.production.urls")),
+    path("api/v1/", include("apps.leads.urls")),
 ]
