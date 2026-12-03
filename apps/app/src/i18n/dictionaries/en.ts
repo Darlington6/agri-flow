@@ -40,6 +40,7 @@ export const en = {
   'signIn.google.opening': 'Opening Google…',
   'signIn.google.stale': 'That Google sign-in had expired. Try again.',
   'signIn.google.failed': 'Google sign-in didn’t work. Try again.',
+  'signIn.google.noPlayServices': 'Google sign-in needs Google Play services on this phone. Use your email instead.',
   'signIn.google.signingIn': 'Signing you in…',
   'signIn.offline': 'We can’t reach AgriFlow. Check your internet connection and try again.',
   'signIn.failed': 'Something went wrong. Try again.',

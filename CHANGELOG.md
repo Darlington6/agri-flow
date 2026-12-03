@@ -136,6 +136,12 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Added
 
+- Continue with Google in the Expo app on iOS and Android, with Google's own sign-in on the device
+  (`@react-native-google-signin/google-signin`). It needs a development or store build, made with EAS
+  (`apps/app/eas.json`: development, simulator, preview and production profiles), so the button stays hidden
+  in Expo Go. The app is `com.agriflow.app` on both; `app.config.ts` adds the iOS client's URL scheme. The API
+  accepts the device's tokens without a nonce, for any client in `GOOGLE_CLIENT_IDS`, which now includes the
+  iOS client by default.
 - The site's "Request a demo" form now reaches the team. The API saves each request (`/api/v1/leads/demo-requests/`,
   migration `leads.0001_initial`; staff see them in the admin under Leads, with a "handled" tick and notes),
   emails the team at `DEMO_REQUEST_TO` (replying answers the person), and thanks the person by email, at most once

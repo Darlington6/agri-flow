@@ -199,11 +199,15 @@ OTP_DELIVERY_CHANNEL = env(
     default="apps.identity.channels.ConsoleOtpChannel",
 )
 # "Continue with Google": the OAuth client IDs whose sign-in tokens this
-# API accepts (the web app's now; the mobile apps' later). Client IDs are
-# public, not secrets. Empty turns Google sign-in off.
+# API accepts: the web client (also the audience of Android's tokens) and
+# the iOS app's client. Client IDs are public, not secrets. Empty turns
+# Google sign-in off.
 GOOGLE_CLIENT_IDS = env.list(
     "GOOGLE_CLIENT_IDS",
-    default=["725235480256-at4gqeelol3iqgdat4ae1h3vvf3mhs5j.apps.googleusercontent.com"],
+    default=[
+        "725235480256-at4gqeelol3iqgdat4ae1h3vvf3mhs5j.apps.googleusercontent.com",
+        "725235480256-8jkbmt9q4fevk0qf5cimoqg9qd38f99r.apps.googleusercontent.com",
+    ],
 )
 
 EMAIL_DELIVERY_CHANNEL = env(

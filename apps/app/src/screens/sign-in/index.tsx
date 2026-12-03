@@ -13,6 +13,7 @@ import { Text } from '@/components/text'
 import { TextField } from '@/components/text-field'
 import { useI18n, type Translate } from '@/i18n'
 import { googleAvailable, startGoogleSignIn } from '@/lib/google'
+import { nativeGoogleAvailable, nativeGoogleSignIn } from '@/lib/google-native'
 import { formatPhone } from '@/lib/phone'
 import { space, usePalette } from '@/theme'
 
@@ -39,7 +40,8 @@ function messageFor(error: unknown, t: Translate): string {
 
 /**
  * Email first (phone codes need an SMS provider, which staging and
- * production don't have yet), phone one tap away, Google last on the web.
+ * production don't have yet), phone one tap away, Google last (on the web,
+ * and in iOS and Android builds that have Google's sign-in; not Expo Go).
  * Email and phone both send a 6-digit code; the first one creates the account.
  * Once signed in, the app's layout moves on to the account's home.
  */
@@ -110,6 +112,22 @@ export function SignIn({ googleError }: { googleError?: 'stale' | 'failed' | nul
     await attempt(async () => {
       if (step === 'email-code') await auth.verifyEmailCode(email.trim().toLowerCase(), digits)
       else await auth.verifyPhoneCode(phone.value, digits)
+    })
+  }
+
+  // Google's picker on the phone, then the API; the layout moves on once signed in.
+  async function withGoogleOnDevice() {
+    setError(null)
+    setLeaving(true)
+    const answer = await nativeGoogleSignIn()
+    setLeaving(false)
+    if ('error' in answer) {
+      if (answer.error === 'no-play-services') setError(t('signIn.google.noPlayServices'))
+      else if (answer.error === 'failed') setError(t('signIn.google.failed'))
+      return
+    }
+    await attempt(async () => {
+      await auth.signInWithGoogle(answer.credential)
     })
   }
 
@@ -222,15 +240,16 @@ export function SignIn({ googleError }: { googleError?: 'stale' | 'failed' | nul
         </>
       )}
 
-      {choosing && googleAvailable() && (
+      {choosing && (googleAvailable() || nativeGoogleAvailable()) && (
         <>
           <Divider label={t('signIn.or')} />
           <Button
             variant="secondary"
             label={leaving ? t('signIn.google.opening') : t('signIn.google')}
-            disabled={leaving}
+            disabled={leaving || busy}
             icon={<Image source={googleLogo} style={styles.googleLogo} accessible={false} />}
             onPress={() => {
+              if (Platform.OS !== 'web') return withGoogleOnDevice()
               setLeaving(true)
               startGoogleSignIn()
             }}
