@@ -65,7 +65,7 @@ A language only appears (pages, sitemap, hreflang, language switcher) once it's 
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SITE_URL`              | The public origin, e.g. `https://agriflow.com`. Used for canonical URLs, hreflang and the sitemap. Defaults to Vercel's production URL, then `http://localhost:4321`.                                                                                                                                                               |
 | `PUBLIC_ALLOW_INDEXING` | Set to `true` to let search engines index the site. **Leave unset until the real domain is live**, so the temporary `*.vercel.app` address doesn't get indexed and later compete with the real one.                                                                                                                                 |
-| `PUBLIC_API_URL`        | Base URL of the AgriFlow API, for the demo request form. Until it's set (and the API endpoint exists), the form shows a clear "couldn't send" message.                                                                                                                                                                              |
+| `PUBLIC_API_URL`        | Base URL of the AgriFlow API, for the demo request form (`POST /api/v1/leads/demo-requests/`). Unset, the form shows a clear "couldn't send" message.                                                                                                                                                                               |
 | `PUBLIC_APP_URL`        | Address of the AgriFlow app (the web app today, the PWA later). Powers "Log in" and "Create account". Unset in a production build, those links are left out; in development they point at the web app on `localhost:5173`. Signing in with a new phone number or email creates the account, so both go to the sign-in page for now. |
 
 Both addresses end up in the public pages, so the build stops if either is set to anything but a plain
@@ -138,7 +138,10 @@ domain later while the app moves to `app.<domain>`:
    Directory: `dist`. Leave the Install Command as it is: Vercel sees the pnpm lockfile at the repo root and
    installs the whole workspace, which the site needs for `@agriflow/design-tokens`.
 3. Environment variables: `PUBLIC_APP_URL`, the app's address only (e.g. `https://agri-flow-eight.vercel.app`;
-   the site adds `/signin`). Leave `PUBLIC_API_URL` unset until the demo request endpoint exists and the API's
-   `CORS_ALLOWED_ORIGINS` includes the site's address. Leave `PUBLIC_ALLOW_INDEXING` unset.
+   the site adds `/signin`). `PUBLIC_API_URL` for the demo request form:
+   `https://agriflow-api-rp79.onrender.com` for Production and `https://agriflow-api-staging.onrender.com` for
+   Preview. Both APIs allow `https://agri-flow-site.vercel.app` (`CORS_ALLOWED_ORIGINS`); a preview deployment
+   has its own address, so its form can only send once the staging API's `CORS_ALLOWED_ORIGIN_REGEXES` also
+   matches the site's previews. Leave `PUBLIC_ALLOW_INDEXING` unset.
 4. Deploy. When the domain is ready: add it to this project, set `SITE_URL` to it and
    `PUBLIC_ALLOW_INDEXING=true`, then redeploy.
