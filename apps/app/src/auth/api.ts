@@ -4,9 +4,23 @@
 // never signs anyone out. Only the API saying the session is over does.
 
 import { API_URL } from '@/lib/config'
+import type { CropTotal, HarvestRecord, NewHarvest, Period } from '@/production/harvests'
 
 import { clearSession, currentTokens, saveTokens } from './session'
-import type { AuthUser, SignedIn } from './types'
+import type {
+  AssistedFarmer,
+  CooperativeMembers,
+  NewAssistedFarmer,
+  Member,
+  OnboardingState,
+  PersonalDetails,
+  Profile,
+  RoleDetails,
+  SelfServeRole,
+  SetupOptions,
+} from '@/onboarding/types'
+
+import type { AccountChanges, AuthUser, SignedIn } from './types'
 
 /** The API answered with an error. */
 export class ApiError extends Error {
@@ -71,7 +85,8 @@ async function parseError(response: Response): Promise<ApiError> {
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const tokens = currentTokens()
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    // A file upload (FormData) sets its own type, with the boundary.
+    ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(init.headers as Record<string, string>),
   }
   if (tokens) headers.Authorization = `Bearer ${tokens.access}`
@@ -136,13 +151,149 @@ export function verifyPhoneCode(phoneNumber: string, code: string) {
   return request<SignedIn>('/api/v1/auth/otp/verify/', post({ phone_number: phoneNumber, code }))
 }
 
-/** `credential`: the ID token Google sent back; `nonce`: the one we put in the request. */
-export function signInWithGoogle(credential: string, nonce: string) {
-  return request<SignedIn>('/api/v1/auth/google/', post({ credential, nonce }))
+/**
+ * `credential`: the ID token Google sent back; `nonce`: the one the web build
+ * put in its request (Google's sign-in on the device hands the token over directly).
+ */
+export function signInWithGoogle(credential: string, nonce?: string) {
+  return request<SignedIn>('/api/v1/auth/google/', post(nonce ? { credential, nonce } : { credential }))
 }
 
 export function getMe() {
   return request<AuthUser>('/api/v1/auth/me/')
+}
+
+export function updateMe(changes: AccountChanges) {
+  return request<AuthUser>('/api/v1/auth/me/', { method: 'PATCH', body: JSON.stringify(changes) })
+}
+
+/** Texts a code to a number being added to the signed-in account. */
+export function requestPhoneAdd(phoneNumber: string) {
+  return request<{ debug_code?: string }>('/api/v1/auth/me/phone/', post({ phone_number: phoneNumber }))
+}
+
+export function confirmPhoneAdd(phoneNumber: string, code: string) {
+  return request<AuthUser>('/api/v1/auth/me/phone/confirm/', post({ phone_number: phoneNumber, code }))
+}
+
+// ── Setting up an account ────────────────────────────────────────────────
+
+export function getOnboarding() {
+  return request<OnboardingState>('/api/v1/onboarding/')
+}
+
+export function skipPhone() {
+  return request<OnboardingState>('/api/v1/onboarding/skip-phone/', { method: 'POST' })
+}
+
+/** Records the terms version agreed to, and finishes setting up. */
+export function completeOnboarding(termsVersion: string) {
+  return request<AuthUser>('/api/v1/onboarding/complete/', post({ terms_version: termsVersion, accept_terms: true }))
+}
+
+/** Their private details (empty values before they're given). */
+export function getPersonalDetails() {
+  return request<PersonalDetails>('/api/v1/compliance/personal-details/')
+}
+
+export function savePersonalDetails(details: PersonalDetails) {
+  return request<PersonalDetails>('/api/v1/compliance/personal-details/', {
+    method: 'PUT',
+    body: JSON.stringify(details),
+  })
+}
+
+/** The farmers who chose the signed-in manager's cooperative. */
+export function getCooperativeMembers() {
+  return request<CooperativeMembers>('/api/v1/network/cooperative/members/')
+}
+
+/** Confirms a farmer as a member, or declines them (removing a member declines them too). */
+export function decideMembership(id: number, status: 'confirmed' | 'declined') {
+  return request<Member>(`/api/v1/network/cooperative/members/${id}/`, post({ status }))
+}
+
+// ── Harvests ────────────────────────────────────────────────────────────
+
+export interface HarvestPeriodResult {
+  from: string
+  to: string
+  totals: CropTotal[]
+}
+
+export interface MemberHarvests {
+  membership_id: number
+  name: string
+  kg: string
+  harvests: HarvestRecord[]
+}
+
+/** The signed-in farmer's harvests in a period, with totals by crop and grade. */
+export function getHarvests(period: Period) {
+  return request<HarvestPeriodResult & { harvests: HarvestRecord[] }>(
+    `/api/v1/production/harvests/?from=${period.from}&to=${period.to}`,
+  )
+}
+
+export function recordHarvest(harvest: NewHarvest) {
+  return request<HarvestRecord>('/api/v1/production/harvests/', post(harvest))
+}
+
+export function removeHarvest(id: number) {
+  return request<void>(`/api/v1/production/harvests/${id}/`, { method: 'DELETE' })
+}
+
+/** A cooperative's confirmed members' harvests in a period, for its manager. */
+export function getCooperativeHarvests(period: Period) {
+  return request<HarvestPeriodResult & { cooperative: string; members: MemberHarvests[] }>(
+    `/api/v1/production/cooperative/harvests/?from=${period.from}&to=${period.to}`,
+  )
+}
+
+/** The cooperative's manager records a harvest for a confirmed member. */
+export function recordMemberHarvest(membershipId: number, harvest: NewHarvest) {
+  return request<HarvestRecord>(`/api/v1/production/cooperative/members/${membershipId}/harvests/`, post(harvest))
+}
+
+// ── Accounts set up for farmers (assisted sign-up) ──────────────────────
+
+export function getAssistedFarmers() {
+  return request<{ photo_uploads: boolean; farmers: AssistedFarmer[] }>('/api/v1/network/assisted-farmers/')
+}
+
+export function requestConsentCode(phoneNumber: string) {
+  return request<{ debug_code?: string }>(
+    '/api/v1/network/assisted-farmers/consent-code/',
+    post({ phone_number: phoneNumber }),
+  )
+}
+
+export function setUpFarmer(farmer: NewAssistedFarmer) {
+  return request<AssistedFarmer>('/api/v1/network/assisted-farmers/', post(farmer))
+}
+
+export function addAssistedPhone(id: number, phoneNumber: string) {
+  return request<AssistedFarmer>(`/api/v1/network/assisted-farmers/${id}/phone/`, post({ phone_number: phoneNumber }))
+}
+
+/** A photo of the signed paper form: a picked or taken image (only where uploads are on). */
+export function uploadConsentForm(id: number, photo: { uri: string; name: string; type: string }) {
+  const body = new FormData()
+  // React Native sends a { uri, name, type } part as the file itself.
+  body.append('form_photo', photo as unknown as Blob)
+  return request<AssistedFarmer>(`/api/v1/network/assisted-farmers/${id}/consent-form/`, { method: 'POST', body })
+}
+
+export function getSetupOptions(country: string) {
+  return request<SetupOptions>(`/api/v1/network/options/?country=${encodeURIComponent(country)}`)
+}
+
+export function getProfiles() {
+  return request<Profile[]>('/api/v1/network/profiles/')
+}
+
+export function createProfile<R extends SelfServeRole>(role: R, details: Partial<RoleDetails[R]>) {
+  return request<Profile>('/api/v1/network/profiles/', post({ ...details, role }))
 }
 
 /** Retires the refresh token on the server. Best effort: offline, it expires on its own. */

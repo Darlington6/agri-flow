@@ -7,6 +7,8 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Security
 
+- `cross-spawn` is held at 7.1.2 or later across the repo (GHSA-ghv9-86vm-4v8m, critical: command injection on
+  Windows). Jest, Expo and other build tools brought in 7.0.6, which stopped every PR at the CI audit.
 - `glob` and `minimatch` are held at their fixed versions (14.0.2+ and 11.0.1+) across the repo. The Expo app's
   build and test tools brought in older copies with moderate advisories, which the CI audit would have stopped.
 - Nothing of Google's loads into the app any more, so its security policy no longer allows any Google address
@@ -25,6 +27,47 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
   7.4.4 → 7.4.7.
 
 ### Changed
+
+- Web app: the sign-in, setup and account pages show the same backdrop as the Expo app, the glowing logo from
+  the top-left corner and the faint mark at the bottom-right, at the same strengths, so text over them stays
+  readable, and staying put while the page scrolls (beside the photos on wide screens). The logo above their headings is gone (sign-in, demo roles, the sign-up walkthrough, setup and the
+  account pages), as in the Expo app; the account pages' Home tab leads home.
+- Web app: the sign-up walkthrough's back link says "Back to the demo" and goes to it when a demo role is
+  already open, instead of "Back to the demo roles" sending people to the dashboard unexpectedly.
+- The web demo is set in Rwanda, the pilot country: provinces and real sectors instead of Ghana's regions and
+  towns, Irish potatoes, beans, avocados and maize instead of tomatoes, onions, peppers and cassava, made-up
+  Rwandan farmers, buyers and companies, +250 phone numbers, a dry-season climate picture, and every amount
+  in RWF (contract values from sample farm-gate prices per tonne). Money no longer has GHS in its field
+  names: the demo's market and each country's currency live in `src/lib/market.ts`, and amounts are
+  formatted with it.
+
+- Expo app: new accounts set up their account in the app, with the same steps as the web app: full name,
+  country and language, a role and its details, a phone number (skippable) and the terms. Each step saves as
+  it's answered, so someone can stop and carry on later, on any device. Home then shows each role, whether
+  it's verified yet, and what it gets during the pilot.
+- Setting up an account (web app and Expo app) now starts with "About you": full name and date of birth
+  exactly as on the person's ID, and gender (optional), kept private for verifying the account later, plus the
+  name other people see (suggested as "Aline U."). The API keeps the private details apart from the account
+  (`/api/v1/compliance/personal-details/`, migration `compliance.0001_initial`); only the person and staff see
+  them. The account page's name field is "Name others see".
+- AgriFlow is for adults: someone under 18 is asked for a parent or guardian's name, relationship and phone
+  number in that same step (web app, Expo app and API, migration `compliance.0002_guardian`), so the team can
+  check the guardian agrees.
+- The site's privacy notice is now a full draft for legal review, covering accounts (sign-in details, ID name,
+  date of birth, gender, guardians, role details, who sees what, the services that handle data, and people's
+  rights) as well as demo requests. Facts still to confirm are in [square brackets]. The French and Swahili
+  pages show the English draft until it's approved and translated.
+- Expo app: when AgriFlow can't be reached, sign-in and setup say "We can't reach AgriFlow. Check your
+  internet connection" rather than "You're offline", since the cause can be the server.
+
+- Expo app: the welcome and sign-in screens show the website's glowing logo from the top corner instead of
+  a logo above the heading (it breathes slowly on the welcome screen, unless the phone asks for less motion),
+  with text over it kept readable (a test checks the contrast). Sign-in has a Back link at the top: it steps back
+  through sign-in (code → email or phone, phone → email), then to the welcome screen, and Android's back button
+  does the same. When the keyboard opens, the screen moves up with it,
+  so the buttons under a field stay in view on iOS and Android. The country list is a card that slides up
+  and closes with a drag down on its top bar, a tap outside it or the back button, as well as Close; and the
+  phone step opens straight away (the country list is built once, when first needed).
 
 - "Continue with Google" is our own button: the same size and look as the other sign-in buttons, there at
   once, and never filled in with the browser's Google account. Tapping it goes to Google's account picker
@@ -92,6 +135,45 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
   handling.
 
 ### Added
+
+- Continue with Google in the Expo app on iOS and Android, with Google's own sign-in on the device
+  (`@react-native-google-signin/google-signin`). It needs a development or store build, made with EAS
+  (`apps/app/eas.json`: development, simulator, preview and production profiles), so the button stays hidden
+  in Expo Go. The app is `com.agriflow.app` on both; `app.config.ts` adds the iOS client's URL scheme. The API
+  accepts the device's tokens without a nonce, for any client in `GOOGLE_CLIENT_IDS`, which now includes the
+  iOS client by default.
+- The site's "Request a demo" form now reaches the team. The API saves each request (`/api/v1/leads/demo-requests/`,
+  migration `leads.0001_initial`; staff see them in the admin under Leads, with a "handled" tick and notes),
+  emails the team at `DEMO_REQUEST_TO` (replying answers the person), and thanks the person by email, at most once
+  a day per address. A spam trap and a limit of 5 requests an hour per caller keep bots out. The site needs
+  `PUBLIC_API_URL` set on Vercel to send it.
+
+- Accounts set up for farmers without a smartphone (API, web app `/set-up-farmers`, the web demo's Cooperative
+  and Field Agent roles, Expo app): a cooperative's manager or a field agent enters who the farmer is (as on their
+  ID, private), their phone if they have one, and their farm, and records their agreement, by a code texted to
+  their phone and read out, or a printed paper form they sign or thumbprint, photographed. The farmer joins the
+  manager's cooperative, confirmed. The account shows who manages it until the farmer signs in with their own
+  phone, which hands it over; managers can add a phone later. A managed account may have no phone or email.
+  Form photos are saved only where uploads are on (locally for now). Migrations `identity.0009_managed_accounts`
+  and `compliance.0003_assisted_consent`. The form's wording is a draft for legal review.
+
+- Harvests (API, web app `/harvests`, Expo app, and the web demo's Harvest page): farmers record a harvest's crop,
+  quantity in kg, tonnes, bags or crates (with the kg each holds), grade A, B or C or not graded, date and a
+  note, and see totals by crop and grade for this month, the last 3 months, this year or chosen dates. A
+  cooperative's manager sees its confirmed members' totals and harvests, and records harvests for members
+  without a phone. Migration `production.0001_harvest`. The demo has sample harvests for its farmers and
+  cooperative, and recording works there too (nothing is saved).
+
+- A cooperative's manager confirms its members (web app `/members`, Expo app and API): farmers who chose the
+  cooperative wait at the top with their place, crops and a phone number to call, then Confirm or Decline;
+  members can be removed later. Home counts the members and how many are waiting, with a button to them. Only
+  confirmed members count.
+
+- Farmers choose their cooperative from those on AgriFlow in their country (web app, Expo app and API,
+  migration `network.0002_membership`). New cooperatives are listed straight away, marked "not verified yet";
+  rejected ones never are. Choosing one asks to join: the farmer is a pending member until the cooperative
+  confirms them, and home says so. A cooperative not on AgriFlow yet can still be typed. The demo walkthrough
+  lists two sample cooperatives.
 
 - **Signing in to the Expo app** with an email or a phone number (both send a 6-digit code; the first one
   creates the account) and, in its web version, Continue with Google. The web app's sign-in is unchanged. Once
@@ -253,7 +335,7 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
   (see Changed), so there's nothing of Google's to wait for.
 
 - Phone numbers are always stored one way (+250788123456), however they're typed. An admin made with
-  `createsuperuser` as "+250 793 440 734" used to be a different account from "+250793440734", and could only log
+  `createsuperuser` as "+250 788 123 456" used to be a different account from "+250788123456", and could only log
   in with the spaces. The admin login now accepts either, and a migration tidies numbers already saved.
 
 - Local API: it no longer fails to start with "No module named …" after a dependency is added. Its packages

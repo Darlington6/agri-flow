@@ -1,10 +1,11 @@
 import { Image } from 'expo-image'
-import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { router } from 'expo-router'
+import { useEffect, useState } from 'react'
+import { BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native'
 
 import { ApiError, OfflineError, useAuth } from '@/auth'
+import { BackLink } from '@/components/back-link'
 import { Button } from '@/components/button'
-import { LogoMark } from '@/components/logo-mark'
 import { Message } from '@/components/message'
 import { PhoneField, usePhoneField } from '@/components/phone-field'
 import { Screen } from '@/components/screen'
@@ -12,12 +13,21 @@ import { Text } from '@/components/text'
 import { TextField } from '@/components/text-field'
 import { useI18n, type Translate } from '@/i18n'
 import { googleAvailable, startGoogleSignIn } from '@/lib/google'
+import { nativeGoogleAvailable, nativeGoogleSignIn } from '@/lib/google-native'
 import { formatPhone } from '@/lib/phone'
 import { space, usePalette } from '@/theme'
 
 const googleLogo = require('../../../assets/google-g.svg')
 
 type Step = 'email' | 'email-code' | 'phone' | 'phone-code'
+
+// Where Back goes from each step: what was on screen before it.
+const PREVIOUS: Record<Step, Step | null> = {
+  email: null,
+  phone: 'email',
+  'email-code': 'email',
+  'phone-code': 'phone',
+}
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const CODE = /^\d{6}$/
@@ -30,7 +40,8 @@ function messageFor(error: unknown, t: Translate): string {
 
 /**
  * Email first (phone codes need an SMS provider, which staging and
- * production don't have yet), phone one tap away, Google last on the web.
+ * production don't have yet), phone one tap away, Google last (on the web,
+ * and in iOS and Android builds that have Google's sign-in; not Expo Go).
  * Email and phone both send a 6-digit code; the first one creates the account.
  * Once signed in, the app's layout moves on to the account's home.
  */
@@ -104,13 +115,46 @@ export function SignIn({ googleError }: { googleError?: 'stale' | 'failed' | nul
     })
   }
 
+  // Google's picker on the phone, then the API; the layout moves on once signed in.
+  async function withGoogleOnDevice() {
+    setError(null)
+    setLeaving(true)
+    const answer = await nativeGoogleSignIn()
+    setLeaving(false)
+    if ('error' in answer) {
+      if (answer.error === 'no-play-services') setError(t('signIn.google.noPlayServices'))
+      else if (answer.error === 'failed') setError(t('signIn.google.failed'))
+      return
+    }
+    await attempt(async () => {
+      await auth.signInWithGoogle(answer.credential)
+    })
+  }
+
   const choosing = step === 'email' || step === 'phone'
 
+  // Back steps through sign-in first, then leaves it for the welcome screen.
+  function back() {
+    const previous = PREVIOUS[step]
+    if (previous) goTo(previous)
+    else if (router.canGoBack()) router.back()
+    else router.replace('/')
+  }
+
+  // Android's back button and gesture do the same while there's a step to go
+  // back to. Only Android has one (React Native warns on the web).
+  useEffect(() => {
+    const previous = PREVIOUS[step]
+    if (!previous || Platform.OS !== 'android') return
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      goTo(previous)
+      return true
+    })
+    return () => subscription.remove()
+  }, [step])
+
   return (
-    <Screen centered backdrop>
-      <View style={styles.logo}>
-        <LogoMark size={56} label={t('app.name')} />
-      </View>
+    <Screen centered backdrop glow="still" header={<BackLink label={t('signIn.back')} onPress={back} />}>
       <Text variant="title" style={styles.center}>
         {t('signIn.title')}
       </Text>
@@ -196,15 +240,16 @@ export function SignIn({ googleError }: { googleError?: 'stale' | 'failed' | nul
         </>
       )}
 
-      {choosing && googleAvailable() && (
+      {choosing && (googleAvailable() || nativeGoogleAvailable()) && (
         <>
           <Divider label={t('signIn.or')} />
           <Button
             variant="secondary"
             label={leaving ? t('signIn.google.opening') : t('signIn.google')}
-            disabled={leaving}
+            disabled={leaving || busy}
             icon={<Image source={googleLogo} style={styles.googleLogo} accessible={false} />}
             onPress={() => {
+              if (Platform.OS !== 'web') return withGoogleOnDevice()
               setLeaving(true)
               startGoogleSignIn()
             }}
@@ -240,7 +285,6 @@ function TextLink({ label, onPress, disabled }: { label: string; onPress: () => 
 }
 
 const styles = StyleSheet.create({
-  logo: { alignItems: 'center' },
   center: { textAlign: 'center' },
   code: { fontSize: 22, letterSpacing: 6, fontVariant: ['tabular-nums'] },
   links: { alignItems: 'center', gap: space.sm },

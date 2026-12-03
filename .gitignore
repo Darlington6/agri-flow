@@ -26,6 +26,7 @@ dist-ssr
 apps/site/assets/
 
 # Python / Django (apps/api)
+apps/api/media/
 __pycache__
 *.pyc
 .venv

@@ -17,6 +17,9 @@ const AccountPage = page(() => import('@/pages/auth/AccountPage'), 'AccountPage'
 const WelcomePage = page(() => import('@/pages/onboarding/WelcomePage'), 'WelcomePage')
 const HomePage = page(() => import('@/pages/onboarding/HomePage'), 'HomePage')
 const AddRolePage = page(() => import('@/pages/onboarding/AddRolePage'), 'AddRolePage')
+const MembersPage = page(() => import('@/pages/onboarding/MembersPage'), 'MembersPage')
+const HarvestsPage = page(() => import('@/pages/onboarding/HarvestsPage'), 'HarvestsPage')
+const SetUpFarmersPage = page(() => import('@/pages/onboarding/SetUpFarmersPage'), 'SetUpFarmersPage')
 const GoogleReturnPage = page(() => import('@/pages/auth/GoogleReturnPage'), 'GoogleReturnPage')
 const MagicLinkVerifyPage = page(() => import('@/pages/auth/MagicLinkVerifyPage'), 'MagicLinkVerifyPage')
 const ConfirmEmailPage = page(() => import('@/pages/auth/ConfirmEmailPage'), 'ConfirmEmailPage')
@@ -25,6 +28,7 @@ const BuyersPage = page(() => import('@/pages/buyers/BuyersPage'), 'BuyersPage')
 const BuyerDetailPage = page(() => import('@/pages/buyers/BuyerDetailPage'), 'BuyerDetailPage')
 const FarmersPage = page(() => import('@/pages/farmers/FarmersPage'), 'FarmersPage')
 const FarmerDetailPage = page(() => import('@/pages/farmers/FarmerDetailPage'), 'FarmerDetailPage')
+const DemoSetUpFarmerPage = page(() => import('@/pages/farmers/DemoSetUpFarmerPage'), 'DemoSetUpFarmerPage')
 const ContractsPage = page(() => import('@/pages/contracts/ContractsPage'), 'ContractsPage')
 const ContractDetailPage = page(() => import('@/pages/contracts/ContractDetailPage'), 'ContractDetailPage')
 const ProductionPage = page(() => import('@/pages/ProductionPage'), 'ProductionPage')
@@ -53,6 +57,9 @@ function App() {
                 <Route path="/welcome" element={<WelcomePage />} />
                 <Route path="/home" element={<HomePage />} />
                 <Route path="/add-role" element={<AddRolePage />} />
+                <Route path="/members" element={<MembersPage />} />
+                <Route path="/harvests" element={<HarvestsPage />} />
+                <Route path="/set-up-farmers" element={<SetUpFarmersPage />} />
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/magic-link" element={<MagicLinkVerifyPage />} />
                 <Route path="/auth/google" element={<GoogleReturnPage />} />
@@ -63,6 +70,7 @@ function App() {
                   <Route path="/buyers" element={<BuyersPage />} />
                   <Route path="/buyers/:id" element={<BuyerDetailPage />} />
                   <Route path="/farmers" element={<FarmersPage />} />
+                  <Route path="/farmers/set-up" element={<DemoSetUpFarmerPage />} />
                   <Route path="/farmers/:id" element={<FarmerDetailPage />} />
                   <Route path="/contracts" element={<ContractsPage />} />
                   <Route path="/contracts/:id" element={<ContractDetailPage />} />

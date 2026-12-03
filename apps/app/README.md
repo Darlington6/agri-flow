@@ -38,8 +38,10 @@ Add packages with `npx expo install <package>` (from `apps/app`), not `pnpm add`
 src/
   app/          routes only (Expo Router): every file here is a screen address
   screens/      what each route shows; a route file just renders its screen
-  components/   shared building blocks: Text, Button, TextField, PhoneField, Message, Screen, LogoMark
-  auth/         the API's sign-in endpoints, the saved session and useAuth()
+  components/   shared building blocks: Text, Button, TextField, PhoneField, ChoiceField, ChipGroup,
+                Checkbox, Sheet, Message, Screen, LogoMark, LogoGlow
+  auth/         the API's endpoints, the saved session and useAuth()
+  onboarding/   setting up an account: its types and rules (which steps, which roles)
   lib/          plain helpers: the API address, phone numbers, Google, secure storage
   theme/        colour roles (light/dark), typefaces, sizes and spacing
   i18n/         languages, dictionaries and t()
@@ -47,10 +49,31 @@ src/
 ```
 
 **Signing in.** Email first, phone one tap away; both send a 6-digit code (the email also has a link, for the
-web app). Continue with Google shows in the web version only, using the same redirect as the web app
-(`src/lib/google.ts`); iOS and Android need Google's on-device sign-in and an OAuth client each, which come
-later. The layout (`src/app/_layout.tsx`) shows the start and sign-in screens to people signed out and home to
-people signed in, and moves between them by itself.
+web app). Continue with Google uses the same redirect as the web app in the web version (`src/lib/google.ts`),
+and Google's own sign-in on the device in iOS and Android builds (`src/lib/google-native.ts`, with
+`@react-native-google-signin/google-signin`). That needs native code Expo Go doesn't have, so the button only
+shows in a development or store build (below). The API checks the token the same way, against its list of
+client IDs (`GOOGLE_CLIENT_IDS`), which includes the iOS client. The layout (`src/app/_layout.tsx`) shows the start and sign-in screens to people signed out, the welcome
+steps to accounts not set up yet (or with new terms to agree to), and home after that, and moves between them by
+itself.
+
+**Setting up an account.** The same steps as the web app's, one per screen: who they are (full name and date of
+birth as on their ID, and optionally gender, all kept private for verification later, plus the shorter name
+other people see; someone under 18 also gives a parent or guardian's name, relationship and phone number),
+country and language, a role and its details, a phone number (skippable; not asked of
+phone sign-ups) and the terms. Each step saves as it's answered, so someone can stop and carry on later on any
+device; the API says where they got to. Staff skip the role step; someone already set up only sees new terms.
+Back (top left, and Android's back button) steps back through it. It needs a connection, and says so when
+there isn't one.
+
+**Harvests.** Farmers record harvests (crop, quantity in kg, tonnes, bags or crates, grade, date, note) and see
+totals by crop and grade for a period they choose; a cooperative's manager sees its confirmed members' totals
+and records for members without a phone (`src/screens/harvests`, rules in `src/production/harvests.ts`, a copy
+of the web app's). Dates are typed as day, month and year (`DateField`), the same on every platform.
+
+**Setting up accounts for farmers.** Cooperative managers and field agents set up accounts for farmers without a
+smartphone (`src/screens/assisted`): who they are, their phone if any, their farm, and their agreement, by a code
+they read out or a signed paper form (printed with `expo-print`, photographed with `expo-image-picker`).
 
 **Offline.** The session (the API's two tokens) and the account's details are saved in secure storage: the
 keychain on iOS, the keystore on Android, `localStorage` on the web. The app opens signed in from them straight
@@ -74,9 +97,27 @@ good enough, especially for Kinyarwanda and Twi.
 **Logo.** Taken from `packages/design-tokens/assets/logos`, never copied. The app icon and splash screen use
 the same files.
 
+## Development builds
+
+Expo Go runs everything except Google's sign-in on the device. For that, build the app once with EAS
+(`eas.json`) and install it instead of Expo Go; it then loads your code from Metro like Expo Go does
+(`npm run dev`, then open the app). Rebuild only when native packages or `app.json` change.
+
+```bash
+npx eas-cli login                                         # once
+npx eas-cli build --profile development-simulator --platform ios   # the iOS simulator
+npx eas-cli build --profile development --platform android        # an Android phone or emulator
+npx eas-cli build --profile development --platform ios            # an iPhone (needs an Apple Developer account)
+```
+
+The app is `com.agriflow.app` on both. Google's OAuth clients are made in the same Google Cloud project as
+the web client: an iOS one for that bundle identifier, and an Android one for that package and the signing
+key's SHA-1 (`npx eas-cli credentials -p android`). The iOS client ID is written in `src/lib/google-native.ts`
+and `app.config.ts` (which turns it into the URL scheme iOS needs; `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` swaps it)
+and is in the API's `GOOGLE_CLIENT_IDS`. Client IDs are public, not secrets.
+
 ## Not set up yet
 
-- Store builds (EAS): needs the app's bundle identifier and an Expo account. Until then, use Expo Go.
+- Store builds (EAS production): needs Apple and Google Play developer accounts.
 - Android's adaptive icon reuses the square app icon; it needs artwork with the mark inside Android's safe zone.
 - Hosting the web version.
-- Continue with Google on iOS and Android (needs the bundle identifier and an OAuth client for each).

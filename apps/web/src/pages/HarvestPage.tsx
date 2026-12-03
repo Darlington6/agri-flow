@@ -10,6 +10,7 @@ import { PostHarvestOutlookChart } from '@/components/charts/PostHarvestOutlookC
 import { DeliveryCoordination } from '@/components/contract/DeliveryCoordination'
 import { formatShortDate } from '@/lib/date'
 import { formatTonnes } from '@/lib/format'
+import { DemoRecordedHarvests } from '@/components/harvests/DemoRecordedHarvests'
 
 const ACTION_ICONS = [Snowflake, ArrowRightLeft, Truck, CalendarClock, AlertOctagon]
 
@@ -58,6 +59,8 @@ export function HarvestPage() {
           <p className="mt-1 font-display text-2xl font-semibold text-status-risk">{formatTonnes(shortfall)}</p>
         </Card>
       </div>
+
+      <DemoRecordedHarvests />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">

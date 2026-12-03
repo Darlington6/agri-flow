@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Clock, Plus } from 'lucide-react'
+import { Clock, Plus, UserPlus, Users, Wheat } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { AccountShell } from '@/components/layout/AccountShell'
 import { PageLoading } from '@/components/layout/PageLoading'
@@ -8,7 +8,7 @@ import { RequireAccount } from '@/components/layout/RequireAccount'
 import { buttonClasses, Button, Card } from '@/components/ui'
 import { ROLE_ICONS } from '@/components/onboarding/roleIcons'
 import { VerificationBadge } from '@/components/onboarding/VerificationBadge'
-import { ApiError, getProfiles, type Profile } from '@/lib/apiClient'
+import { ApiError, getProfiles, type FarmerCooperative, type MemberCounts, type Profile } from '@/lib/apiClient'
 import { ROLE_ORDER, ROLES } from '@/lib/onboarding'
 
 /**
@@ -70,6 +70,12 @@ function Home() {
             <p className="text-sm text-ink-700">
               Your roles ({user?.roles.map((r) => r.name).join(', ') || 'none yet'}) are managed by the AgriFlow team.
             </p>
+            {user?.roles.some((r) => r.slug === 'field_agent') && (
+              <Link to="/set-up-farmers" className={`${buttonClasses('primary', 'md')} mt-4`}>
+                <UserPlus className="h-4 w-4" aria-hidden />
+                Set up a farmer’s account
+              </Link>
+            )}
           </Card>
         ) : (
           profiles.map((profile) => {
@@ -91,6 +97,35 @@ function Home() {
                     Our team checks every new {info.label.toLowerCase()} before they can trade. We'll be in touch about
                     what we need.
                   </p>
+                )}
+                {profile.role === 'farmer' && profile.cooperative && (
+                  <p className="mt-3 text-sm text-ink-700">{membershipLine(profile.cooperative)}</p>
+                )}
+                {profile.role === 'farmer' && (
+                  <Link to="/harvests" className={`${buttonClasses('outline', 'md')} mt-3`}>
+                    <Wheat className="h-4 w-4" aria-hidden />
+                    Your harvests
+                  </Link>
+                )}
+                {profile.role === 'cooperative' && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm text-ink-700">{membersLine(profile.members)}</p>
+                    <Link
+                      to="/members"
+                      className={buttonClasses(profile.members.pending ? 'primary' : 'outline', 'md')}
+                    >
+                      <Users className="h-4 w-4" aria-hidden />
+                      {profile.members.pending ? 'Confirm members' : 'See members'}
+                    </Link>
+                    <Link to="/harvests" className={buttonClasses('outline', 'md')}>
+                      <Wheat className="h-4 w-4" aria-hidden />
+                      Members’ harvests
+                    </Link>
+                    <Link to="/set-up-farmers" className={buttonClasses('outline', 'md')}>
+                      <UserPlus className="h-4 w-4" aria-hidden />
+                      Set up a farmer’s account
+                    </Link>
+                  </div>
                 )}
                 <h3 className="mt-5 flex items-center gap-1.5 text-xs font-medium tracking-wide text-ink-600 uppercase">
                   <Clock className="h-3.5 w-3.5" aria-hidden />
@@ -127,4 +162,18 @@ function Home() {
       </div>
     </AccountShell>
   )
+}
+
+/** Where a farmer stands with the cooperative they chose. */
+function membershipLine(cooperative: FarmerCooperative): string {
+  if (cooperative.membership === 'confirmed') return `Member of ${cooperative.name}.`
+  if (cooperative.membership === 'declined') return `${cooperative.name} didn’t confirm you as a member.`
+  return `Waiting for ${cooperative.name} to confirm you’re a member.`
+}
+
+/** A cooperative's members on AgriFlow, and how many are waiting. */
+function membersLine({ confirmed, pending }: MemberCounts): string {
+  const members = confirmed === 1 ? '1 member' : `${confirmed} members`
+  if (!pending) return `${members} on AgriFlow.`
+  return `${members} on AgriFlow, ${pending} waiting for you to confirm.`
 }
