@@ -33,6 +33,18 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # The Expo app's SDK pins exact versions of these (and of React, which
+      # the web app and site share). They move together with
+      # `npx expo install --fix` from apps/app, never one by one: a native
+      # module ahead of the SDK breaks the iOS and Android builds.
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: "jest-expo"
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
     open-pull-requests-limit: 10
 
   # uv: updates pyproject.toml and uv.lock together. uv.lock is the single
@@ -57,6 +69,11 @@ updates:
       # django-cors-headers all need to support it first), not a Dependabot
       # bump. pyproject.toml caps django <6.0 until that upgrade happens.
       - dependency-name: "django"
+        update-types: ["version-update:semver-major"]
+      # sentry-sdk 3 drops before_send_transaction, which scrubs personal data
+      # from performance samples (config/observability.py). Moving to 3 means
+      # redoing that scrubbing, as its own change; pyproject.toml caps it <3.
+      - dependency-name: "sentry-sdk"
         update-types: ["version-update:semver-major"]
     open-pull-requests-limit: 10
 
