@@ -22,7 +22,7 @@ from apps.identity.models import Role, User
 from apps.identity.serializers import normalize_phone_number as normalize_phone
 from apps.identity.services import check_consent_code
 
-from .models import CooperativeProfile, FarmerProfile, Membership, Verification
+from .models import CooperativeProfile, FarmerProfile, FieldAgentArea, Membership, Verification
 from .serializers import FarmerProfileSerializer
 
 NOT_ALLOWED = "Only cooperative managers and field agents set up accounts for farmers."
@@ -42,6 +42,14 @@ def can_assist(user) -> bool:
 def check_allowed(user) -> None:
     if not can_assist(user):
         raise NotAllowed(NOT_ALLOWED)
+
+
+def areas_of(user) -> list[str]:
+    """The regions a field agent covers; empty for their whole country, and
+    for a cooperative's manager (who sets up their own members)."""
+    if CooperativeProfile.objects.filter(user=user).exists():
+        return []
+    return list(FieldAgentArea.objects.filter(agent=user).values_list("region", flat=True))
 
 
 def cooperative_for(user, cooperative_id: int | None) -> CooperativeProfile | None:
@@ -127,6 +135,11 @@ def set_up(actor, data: dict, country: str) -> User:
         errors["farm"] = farm.errors
     if errors:
         raise serializers.ValidationError(errors)
+    areas = areas_of(actor)
+    if areas and farm.validated_data.get("region") not in areas:
+        raise serializers.ValidationError(
+            {"farm": {"region": [f"You set up farmers in {', '.join(areas)}."]}}
+        )
 
     if values["consent_method"] == AssistedConsent.Method.SMS_CODE:
         try:

@@ -142,3 +142,24 @@ PROFILE_MODELS: dict[str, type[Profile]] = {
     model.ROLE: model
     for model in (FarmerProfile, BuyerProfile, DeliveryPartnerProfile, CooperativeProfile)
 }
+
+
+class FieldAgentArea(models.Model):
+    """A region (province) a field agent covers, assigned by AgriFlow's
+    staff. An agent sets up farmers' accounts only in their regions; one
+    with none assigned covers their whole country."""
+
+    agent = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="field_agent_areas"
+    )
+    region = models.CharField(max_length=100)
+    assigned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["agent_id", "region"]
+        constraints = [
+            models.UniqueConstraint(fields=["agent", "region"], name="field_agent_area_once")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.agent} covers {self.region}"

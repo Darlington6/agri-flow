@@ -145,6 +145,8 @@ class AssistedFarmersView(APIView):
         return Response(
             {
                 "photo_uploads": settings.CONSENT_PHOTO_UPLOADS,
+                # A field agent's regions; empty: anywhere in their country.
+                "areas": assisted.areas_of(request.user),
                 "farmers": [assisted.summary(u) for u in assisted.managed_by(request.user)],
             }
         )

@@ -6,7 +6,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from apps.compliance.models import AssistedConsent, PersonalDetails
 from apps.identity.models import Role, User
 from apps.identity.services import request_consent_code, request_otp, verify_otp
-from apps.network.models import CooperativeProfile, FarmerProfile, Membership
+from apps.network.admin import FieldAgentAreaForm
+from apps.network.models import CooperativeProfile, FarmerProfile, FieldAgentArea, Membership
 
 from .conftest import client_for
 
@@ -202,3 +203,39 @@ def test_a_photo_of_the_signed_form(manager, settings, tmp_path):
     settings.CONSENT_PHOTO_UPLOADS = False
     again = SimpleUploadedFile("form.jpg", b"\xff\xd8\xff", content_type="image/jpeg")
     assert client.post(url, {"form_photo": again}, format="multipart").status_code == 403
+
+
+def test_a_field_agent_sets_up_farmers_only_in_their_regions(agent):
+    client = client_for(agent)
+    # None assigned: anywhere in their country.
+    assert client.get(URL).json()["areas"] == []
+    assert client.post(URL, farmer_form(), format="json").status_code == 201
+
+    FieldAgentArea.objects.create(agent=agent, region="Western Province")
+    FieldAgentArea.objects.create(agent=agent, region="Southern Province")
+    assert client.get(URL).json()["areas"] == ["Southern Province", "Western Province"]
+    outside = client.post(URL, farmer_form(display_name="Eric H."), format="json")
+    assert outside.status_code == 400
+    assert outside.json()["farm"]["region"] == [
+        "You set up farmers in Southern Province, Western Province."
+    ]
+    inside = farmer_form(
+        display_name="Eric H.",
+        farm={"region": "Western Province", "district": "Rubavu", "crops": ["beans"]},
+    )
+    assert client.post(URL, inside, format="json").status_code == 201
+
+
+def test_a_managers_members_arent_limited_by_region(manager):
+    assert client_for(manager).get(URL).json()["areas"] == []
+
+
+def test_staff_assign_regions_from_the_countrys_list_to_field_agents(agent):
+    assert FieldAgentAreaForm({"agent": agent.pk, "region": "Western Province"}).is_valid()
+    made_up = FieldAgentAreaForm({"agent": agent.pk, "region": "Atlantis"})
+    assert not made_up.is_valid()
+    assert "region" in made_up.errors
+    farmer = User.objects.create_user(email="f@example.com", country="RW")
+    not_an_agent = FieldAgentAreaForm({"agent": farmer.pk, "region": "Western Province"})
+    assert not not_an_agent.is_valid()
+    assert "agent" in not_an_agent.errors
