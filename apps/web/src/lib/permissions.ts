@@ -45,11 +45,12 @@ export const ROLE_PERMISSIONS: Record<DemoRole, NavKey[]> = {
   'Platform Admin': PLATFORM_ADMIN_KEYS,
   'Super Admin': [...PLATFORM_ADMIN_KEYS, 'executive'],
   Buyer: ['dashboard', 'demand', 'contracts', 'harvest', 'climate', 'finance', 'marketplace', 'copilot', 'settings'],
-  'Field Agent': ['dashboard', 'farmers', 'production', 'harvest', 'climate', 'copilot', 'settings'],
+  'Field Agent': ['dashboard', 'farmers', 'production', 'harvest', 'climate', 'marketplace', 'copilot', 'settings'],
   Farmer: ['dashboard', 'farmers', 'contracts', 'harvest', 'climate', 'marketplace', 'copilot', 'settings'],
   // A cooperative's manager: their members, the contracts they're on, and what's coming in.
   Cooperative: ['dashboard', 'farmers', 'contracts', 'harvest', 'climate', 'marketplace', 'copilot', 'settings'],
-  'Delivery Partner': ['dashboard', 'delivery', 'settings'],
+  // Everyone can browse the marketplace (see lib/marketplace.ts for who sells).
+  'Delivery Partner': ['dashboard', 'delivery', 'marketplace', 'settings'],
 }
 
 // Keys a role is permitted to reach (e.g. their own contract detail page)

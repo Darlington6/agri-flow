@@ -96,6 +96,11 @@ export const APP_PHOTOS = {
     { file: 'makete-hills-town.jpg', focus: '60% 50%' },
     { file: 'vineyard-rows-blue-sky.jpg', focus: '50% 60%' },
   ],
+  // The demo marketplace: only where the photo shows what's for sale.
+  listings: [
+    { file: 'market-peppers-tomatoes.jpg', focus: '50% 50%' },
+    { file: 'seedling-soil-sunrise.jpg', focus: '65% 70%' },
+  ],
 } satisfies Record<string, PhotoPlacement[]>
 
 /** Every file the app uses, once each. */

@@ -1,148 +1,194 @@
-import { useState } from 'react'
-import { Plus, MapPin, Sprout, Wrench, Recycle, CheckCircle2 } from 'lucide-react'
-import { PageHeader, Card, Badge, Button } from '@/components/ui'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { LayoutGrid, Plus, Search, Store } from 'lucide-react'
+import { buttonClasses, EmptyState, inputClass, PageHeader } from '@/components/ui'
+import { ListingCard } from '@/components/marketplace/ListingCard'
 import { useSession } from '@/context/SessionContext'
 import { usePlatformData } from '@/context/PlatformDataContext'
-import { cropById } from '@/data'
-import { isAdminRole } from '@/lib/permissions'
-import { formatDate } from '@/lib/date'
-import { formatPrice } from '@/lib/format'
-import type { ListingCategory, ListingStatus } from '@/types'
-import { NewListingModal } from './marketplace/NewListingModal'
-
-const CATEGORIES: { key: ListingCategory; label: string; icon: typeof Sprout; blurb: string }[] = [
-  {
-    key: 'Produce Surplus',
-    label: 'Produce Surplus',
-    icon: Sprout,
-    blurb: 'Above-contract harvest, sold in small batches instead of going to waste.',
-  },
-  {
-    key: 'Farm Inputs',
-    label: 'Farm Inputs',
-    icon: Wrench,
-    blurb: 'Seeds, seedlings, fertilizer and equipment available to network farmers.',
-  },
-  {
-    key: 'Farm Residue',
-    label: 'Farm Residue',
-    icon: Recycle,
-    blurb: 'Crop residue available to composters and feed processors.',
-  },
-]
-
-const STATUS_TONE: Record<ListingStatus, 'good' | 'warn' | 'neutral'> = {
-  Available: 'good',
-  Reserved: 'warn',
-  Sold: 'neutral',
-}
+import {
+  canSell,
+  CATEGORIES,
+  filterListings,
+  matchesExceptCategory,
+  NO_FILTERS,
+  SORTS,
+  type ListingFilters,
+  type SortKey,
+} from '@/lib/marketplace'
+import { cropLabel, MARKET_OPTIONS as OPTIONS, sellerOf } from '@/lib/marketplaceDemo'
+import type { DemoRegion, ListingCategory } from '@/types'
 
 export function MarketplacePage() {
   const { session } = useSession()
-  const { listings, createListing } = usePlatformData()
-  const [category, setCategory] = useState<ListingCategory>('Produce Surplus')
-  const [modalOpen, setModalOpen] = useState(false)
-  const [interested, setInterested] = useState<Set<string>>(new Set())
+  const { listings } = usePlatformData()
+  const [filters, setFilters] = useState<ListingFilters>(NO_FILTERS)
+  const [mine, setMine] = useState(false)
+  const seller = sellerOf(session)
+  const selling = canSell(session?.role) && seller !== null
 
-  const canPost = isAdminRole(session?.role) || session?.role === 'Farmer'
-  const sellerId = session?.role === 'Farmer' ? (session.farmerId ?? 'platform') : 'platform'
-  const sellerName = session?.role === 'Farmer' ? (session.name ?? 'Farmer') : 'AgriFlow Input Partners'
+  const sellerId = mine && seller ? seller.id : undefined
+  const scoped = useMemo<ListingFilters>(() => ({ ...filters, sellerId }), [filters, sellerId])
+  const shown = useMemo(() => filterListings(listings, scoped, cropLabel), [listings, scoped])
+  const countFor = (key: ListingCategory | 'all') =>
+    listings.filter((l) => (key === 'all' || l.category === key) && matchesExceptCategory(l, scoped, cropLabel)).length
 
-  const filtered = listings.filter((l) => l.category === category)
-  const activeCategory = CATEGORIES.find((c) => c.key === category)!
+  const set = <K extends keyof ListingFilters>(key: K, value: ListingFilters[K]) =>
+    setFilters((prev) => ({ ...prev, [key]: value }))
+  const filtered = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS) || mine
+  const active = CATEGORIES.find((c) => c.key === filters.category)
+  const tabs: { key: ListingCategory | 'all'; label: string; icon: typeof Store }[] = [
+    { key: 'all', label: 'All', icon: LayoutGrid },
+    ...CATEGORIES,
+  ]
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Marketplace"
-        subtitle="Surplus produce, farm inputs and farm residue — outside the contracted-demand pipeline."
+        subtitle="Produce, farm inputs, equipment and farm residue for sale across the network, outside contracts."
         actions={
-          canPost ? (
-            <Button onClick={() => setModalOpen(true)}>
-              <Plus className="h-4 w-4" />
-              New Listing
-            </Button>
+          selling ? (
+            <Link to="/marketplace/new" className={buttonClasses('primary')}>
+              <Plus className="h-4 w-4" aria-hidden />
+              New listing
+            </Link>
           ) : undefined
         }
       />
 
-      <div className="flex flex-wrap gap-2">
-        {CATEGORIES.map((c) => (
-          <button
-            key={c.key}
-            onClick={() => setCategory(c.key)}
-            className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors ${
-              category === c.key
-                ? 'border-primary-300 bg-primary-50 text-primary-800'
-                : 'border-ink-200 text-ink-600 hover:bg-ink-50'
-            }`}
-          >
-            <c.icon className="h-4 w-4" />
-            {c.label}
-            <span className="text-xs text-ink-500">({listings.filter((l) => l.category === c.key).length})</span>
-          </button>
-        ))}
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-400"
+          aria-hidden
+        />
+        <input
+          type="search"
+          className={`${inputClass} pl-9`}
+          placeholder="Search potatoes, fertiliser, Kayonza…"
+          aria-label="Search the marketplace"
+          value={filters.search}
+          onChange={(e) => set('search', e.target.value)}
+        />
       </div>
-      <p className="-mt-3 text-xs text-ink-600">{activeCategory.blurb}</p>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((l) => (
-          <Card key={l.id}>
-            <div className="flex items-start justify-between gap-2">
-              <Badge tone="neutral">{l.cropId ? cropById(l.cropId)?.name : l.category}</Badge>
-              <Badge tone={STATUS_TONE[l.status]}>{l.status}</Badge>
-            </div>
-            <p className="mt-3 font-display text-sm font-semibold text-ink-900">{l.title}</p>
-            <p className="mt-1 text-xs text-ink-600">{l.description}</p>
-            <dl className="mt-4 grid grid-cols-2 gap-y-1.5 text-xs">
-              <dt className="text-ink-500">Quantity</dt>
-              <dd className="text-right text-ink-700">
-                {l.quantity} {l.unit}
-              </dd>
-              <dt className="text-ink-500">Price</dt>
-              <dd className="text-right text-ink-700">{formatPrice(l.pricePerUnit, l.unit)}</dd>
-              <dt className="text-ink-500">Seller</dt>
-              <dd className="text-right text-ink-700">{l.sellerName}</dd>
-              <dt className="text-ink-500">Posted</dt>
-              <dd className="text-right text-ink-700">{formatDate(l.postedAt)}</dd>
-            </dl>
-            <p className="mt-3 flex items-center gap-1 text-xs text-ink-500">
-              <MapPin className="h-3 w-3" />
-              {l.location}
-            </p>
-            {l.status === 'Available' && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="mt-4 w-full"
-                disabled={interested.has(l.id)}
-                onClick={() => setInterested((prev) => new Set(prev).add(l.id))}
+      {/* Scrolls sideways on a phone instead of wrapping into a tall block. */}
+      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap" role="group" aria-label="Category">
+          {tabs.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              aria-pressed={filters.category === c.key}
+              onClick={() => set('category', c.key)}
+              className={`flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors ${
+                filters.category === c.key
+                  ? 'border-primary-300 bg-primary-50 text-primary-800'
+                  : 'border-ink-200 text-ink-600 hover:bg-ink-50'
+              }`}
+            >
+              <c.icon className="h-4 w-4" aria-hidden />
+              {c.label}
+              <span className="text-xs text-ink-500">{countFor(c.key)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {active && <p className="-mt-3 text-xs text-ink-600">{active.blurb}</p>}
+
+      <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center">
+        <select
+          className={`${inputClass} sm:w-44`}
+          aria-label="Crop"
+          value={filters.crop}
+          onChange={(e) => set('crop', e.target.value)}
+        >
+          <option value="">All crops</option>
+          {OPTIONS.crops.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+        <select
+          className={`${inputClass} sm:w-48`}
+          aria-label="Province"
+          value={filters.region}
+          onChange={(e) => set('region', e.target.value as DemoRegion | '')}
+        >
+          <option value="">All provinces</option>
+          {OPTIONS.regions?.map((r) => (
+            <option key={r.name} value={r.name}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+        <select
+          className={`${inputClass} col-span-2 sm:w-48`}
+          aria-label="Sort"
+          value={filters.sort}
+          onChange={(e) => set('sort', e.target.value as SortKey)}
+        >
+          {SORTS.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+        <label className="flex min-h-11 items-center gap-2 text-sm text-ink-700">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-primary-600"
+            checked={filters.includeSold}
+            onChange={(e) => set('includeSold', e.target.checked)}
+          />
+          Show sold
+        </label>
+        {selling && (
+          <label className="flex min-h-11 items-center gap-2 text-sm text-ink-700">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-primary-600"
+              checked={mine}
+              onChange={(e) => setMine(e.target.checked)}
+            />
+            My listings
+          </label>
+        )}
+      </div>
+
+      <p className="-mt-2 text-sm text-ink-600" aria-live="polite">
+        {shown.length === 1 ? '1 listing' : `${shown.length} listings`}
+      </p>
+
+      {shown.length ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {shown.map((l) => (
+            <ListingCard key={l.id} listing={l} cropLabel={cropLabel} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={Store}
+          title={filtered ? 'Nothing matches' : 'No listings yet'}
+          description={
+            filtered
+              ? 'Try another category, crop or province, or clear the search.'
+              : 'Listings from farmers and cooperatives show up here.'
+          }
+          action={
+            filtered ? (
+              <button
+                type="button"
+                className={buttonClasses('outline', 'sm')}
+                onClick={() => {
+                  setFilters(NO_FILTERS)
+                  setMine(false)
+                }}
               >
-                {interested.has(l.id) ? (
-                  <>
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Interest sent
-                  </>
-                ) : (
-                  'Express Interest'
-                )}
-              </Button>
-            )}
-          </Card>
-        ))}
-        {filtered.length === 0 && <p className="text-sm text-ink-500">No listings in this category yet.</p>}
-      </div>
-
-      {modalOpen && (
-        <NewListingModal
-          sellerId={sellerId}
-          sellerName={sellerName}
-          defaultCategory={category}
-          onClose={() => setModalOpen(false)}
-          onCreate={(listing) => {
-            createListing(listing)
-            setModalOpen(false)
-          }}
+                Clear filters
+              </button>
+            ) : undefined
+          }
         />
       )}
     </div>

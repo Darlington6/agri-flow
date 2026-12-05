@@ -287,25 +287,64 @@ export interface MatchRequest {
   decidedAt?: string
 }
 
-// --- Marketplace (surplus produce, farm inputs, farm residue) ---
-export type ListingCategory = 'Produce Surplus' | 'Farm Inputs' | 'Farm Residue'
+// --- Marketplace ---
+// Anything sold outside a contract: produce, farm inputs, equipment (for sale
+// or hire) and farm residue. Everyone can browse; farmers and cooperatives
+// sell (staff too, for moderation); anyone else can say they're interested.
+export type ListingCategory = 'produce' | 'inputs' | 'equipment' | 'residue' | 'other'
 export type ListingStatus = 'Available' | 'Reserved' | 'Sold'
-export type ListingUnit = 'tonnes' | 'kg' | 'bags' | 'litres' | 'units'
+export type ListingUnit = 'kg' | 'tonne' | 'bag' | 'crate' | 'litre' | 'piece' | 'day'
+export type ListingSellerKind = 'farmer' | 'cooperative' | 'staff'
+
+/** A photo or short video of what's for sale. The first is the cover. */
+export interface ListingMedia {
+  kind: 'image' | 'video'
+  src: string
+  /** Sized copies for <img srcSet>, for the demo's own photos. */
+  srcSet?: string
+  focus?: string
+  alt: string
+}
 
 export interface MarketplaceListing {
   id: string
   category: ListingCategory
+  /** For 'other': what it is, in the seller's words (honey, animal feed…). */
+  otherKind?: string
   title: string
   description: string
-  sellerId: string // a Farmer id, or 'platform' for admin/vendor-posted input listings
+  sellerId: string
   sellerName: string
-  cropId?: CropId
+  sellerKind: ListingSellerKind
+  /** A crop code from the setup options (crops list), when it's about a crop. */
+  cropId?: string
+  grade?: 'A' | 'B' | 'C'
   quantity: number
   unit: ListingUnit
+  /** In `currency`'s main unit (e.g. RWF). */
   pricePerUnit: number
-  location: string
+  currency: string
+  negotiable: boolean
+  /** Equipment: hired by the day instead of sold. */
+  forHire?: boolean
+  region: DemoRegion
+  district: string
+  /** YYYY-MM-DD; empty for now. */
+  availableFrom?: string
+  media: ListingMedia[]
   status: ListingStatus
   postedAt: string
+}
+
+/** Someone telling a seller they'd like (some of) a listing. */
+export interface ListingInterest {
+  id: string
+  listingId: string
+  name: string
+  role: DemoRole
+  quantity?: number
+  message: string
+  createdAt: string
 }
 
 // --- Delivery coordination ---

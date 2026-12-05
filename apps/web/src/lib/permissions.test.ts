@@ -65,6 +65,9 @@ describe('canAccess', () => {
     expect(canAccess('Delivery Partner', '/dashboard')).toBe(true)
     expect(canAccess('Delivery Partner', '/contracts')).toBe(false)
     expect(canAccess('Delivery Partner', '/finance')).toBe(false)
+    // Everyone browses the marketplace.
+    expect(canAccess('Delivery Partner', '/marketplace/ML-001')).toBe(true)
+    expect(canAccess('Field Agent', '/marketplace')).toBe(true)
   })
 
   it('never blocks paths outside the permission map (e.g. the 404 page)', () => {
