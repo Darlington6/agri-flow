@@ -153,6 +153,28 @@ country's seasons, or growing out of season, fit.
 
 Reference photos of each grade come once there's file storage.
 
+## Marketplace (`/api/v1/market/`)
+
+Anything sold outside a contract: `produce`, `inputs`, `equipment` (for sale by the `piece`, or `for_hire` by the
+`day`), `residue`, or `other` (with `other_kind`, what it is in the seller's words). Everyone signed in browses
+listings **in their own country**; farmers and cooperatives post (a manager sells as the cooperative); its seller
+or staff change or delete one. Prices are `price_per_unit` in the seller's country's currency (`currency`, set by
+the API). Region and district default to the seller's profile and must come from the country's list.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET market/listings/` | `?category=&crop=&region=&search=&sort=newest\|price-low\|price-high&include_sold=1&mine=1`. Returns `listings` (up to 200), `counts` by category with the other filters (for the tabs) and `can_sell`. Sold ones are hidden unless asked for. |
+| `POST market/listings/` | A farmer or cooperative lists something (403 for anyone else). Units must fit the category, produce and residue need a `crop`, only produce has a `grade`. |
+| `GET`/`PATCH`/`DELETE market/listings/<id>/` | One listing, with `media`, `is_mine`, `interest_count` and the viewer's own `my_interest`. `PATCH` (e.g. `status`: `available`, `reserved`, `sold`) and `DELETE` for its seller or staff. |
+| `POST market/listings/<id>/media/` | Multipart `file`: a photo (JPEG, PNG, WebP, HEIC; up to 10 MB, 8 per listing) or one video (MP4, MOV, WebM; up to 50 MB). The apps shrink photos to 1600 px first, so most are ~300 KB. |
+| `PUT market/listings/<id>/media/order/` | `{order: [ids]}`: the first is the cover. `DELETE market/listings/<id>/media/<media_id>/` removes one. |
+| `GET`/`POST market/listings/<id>/interest/` | `POST {quantity?, message?}`: tells the seller you're interested (again updates it; not on your own or a sold listing). `GET`: everyone interested, for the seller only. |
+
+Photos and videos are saved under `media/listings/` with random names and are public to anyone with the link.
+`LISTING_MEDIA_UPLOADS` switches uploads on: on locally (Django serves `media/listings/` only, never the
+consent-form photos), off on deployed servers until file storage is chosen, where listings are saved without
+photos and the apps say so.
+
 ## Demo requests (`/api/v1/leads/`)
 
 The public site's "Request a demo" form posts to `POST leads/demo-requests/`, without an account. It needs

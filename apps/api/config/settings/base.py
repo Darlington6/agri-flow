@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "apps.compliance",
     "apps.production",
     "apps.leads",
+    "apps.market",
 ]
 
 AUTH_USER_MODEL = "identity.User"
@@ -254,3 +255,12 @@ SPECTACULAR_SETTINGS = {
 MEDIA_ROOT = BASE_DIR / "media"
 CONSENT_PHOTO_UPLOADS = env.bool("CONSENT_PHOTO_UPLOADS", default=False)
 CONSENT_PHOTO_MAX_BYTES = 5 * 1024 * 1024
+
+# Marketplace photos and videos are public to everyone signed in: kept
+# under MEDIA_ROOT/listings/ and served from MEDIA_URL (locally by Django;
+# by the file storage once one is chosen). Off on deployed servers until
+# then, like the consent photos. The apps shrink photos before sending.
+MEDIA_URL = "/media/"
+LISTING_MEDIA_UPLOADS = env.bool("LISTING_MEDIA_UPLOADS", default=False)
+LISTING_PHOTO_MAX_BYTES = 10 * 1024 * 1024
+LISTING_VIDEO_MAX_BYTES = 50 * 1024 * 1024

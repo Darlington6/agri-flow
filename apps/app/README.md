@@ -107,7 +107,9 @@ the same files.
 
 Expo Go runs everything except Google's sign-in on the device. For that, build the app once with EAS
 (`eas.json`) and install it instead of Expo Go; it then loads your code from Metro like Expo Go does
-(`npm run dev`, then open the app). Rebuild only when native packages or `app.json` change.
+(`npm run dev`, then open the app). Rebuild only when native packages or `app.json` change: the marketplace
+added `expo-image-manipulator` (photos are shrunk on the phone before they upload) and `expo-video`, so builds
+made before it need making again.
 
 ```bash
 npx eas-cli login                                         # once

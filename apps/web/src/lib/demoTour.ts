@@ -41,7 +41,7 @@ const HINTS: Record<NavKey, string> = {
   harvest: "What's coming in, when, and how much.",
   climate: 'Rainfall, drought and pest risk by region.',
   finance: 'Payments, from buyer deposits to farmer payouts.',
-  marketplace: 'Inputs and produce for sale across the network.',
+  marketplace: 'Produce, inputs, equipment and residue for sale, with photos and videos.',
   delivery: 'Open delivery jobs: book the ones that fit your route.',
   executive: 'Revenue, take rate and network growth.',
   copilot: 'Ask questions about your data in plain language.',
@@ -56,7 +56,7 @@ const ROLE_HINTS: Partial<Record<DemoRole, Partial<Record<NavKey, string>>>> = {
   'Field Agent': { farmers: 'The farmers in your regions, and who needs a visit.' },
   Farmer: {
     farmers: 'Your farm: crops, practices and your contract.',
-    marketplace: 'Sell surplus produce and find inputs.',
+    marketplace: 'Sell your produce with photos, and find inputs and equipment.',
   },
   Cooperative: {
     farmers: 'Your members, how their crops are doing, and who needs help.',

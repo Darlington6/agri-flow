@@ -3,6 +3,8 @@
 // difference that matters on phones: no connection is an OfflineError and
 // never signs anyone out. Only the API saying the session is over does.
 
+import { Platform } from 'react-native'
+
 import { API_URL } from '@/lib/config'
 import type { CropTotal, HarvestRecord, NewHarvest, Period } from '@/production/harvests'
 
@@ -19,6 +21,9 @@ import type {
   SelfServeRole,
   SetupOptions,
 } from '@/onboarding/types'
+
+import type { UploadFile } from '@/market/media'
+import type { Listing, ListingCategory, ListingInput, ListingInterest, ListingStatus } from '@/market/types'
 
 import type { AccountChanges, AuthUser, SignedIn } from './types'
 
@@ -319,4 +324,63 @@ export async function retireRefreshToken(refresh: string): Promise<void> {
   } catch {
     // Offline.
   }
+}
+
+// --- Marketplace ---
+
+export function getListings(query = '') {
+  return request<{ can_sell: boolean; counts: Partial<Record<ListingCategory | 'all', number>>; listings: Listing[] }>(
+    `/api/v1/market/listings/${query}`,
+  )
+}
+
+export function getListing(id: number) {
+  return request<Listing>(`/api/v1/market/listings/${id}/`)
+}
+
+export function createListing(listing: ListingInput) {
+  return request<Listing>('/api/v1/market/listings/', post(listing))
+}
+
+export function updateListing(id: number, changes: Partial<ListingInput> & { status?: ListingStatus }) {
+  return request<Listing>(`/api/v1/market/listings/${id}/`, { method: 'PATCH', body: JSON.stringify(changes) })
+}
+
+export function deleteListing(id: number) {
+  return request<void>(`/api/v1/market/listings/${id}/`, { method: 'DELETE' })
+}
+
+/** A photo or the video; returns the listing with it. */
+export async function addListingMedia(id: number, file: UploadFile) {
+  const body = new FormData()
+  if (Platform.OS === 'web') {
+    // A browser needs the file itself; the picker gives a blob: or data: URL.
+    const blob = await (await fetch(file.uri)).blob()
+    body.append('file', new File([blob], file.name, { type: file.type }))
+  } else {
+    // React Native sends a { uri, name, type } part as the file itself.
+    body.append('file', file as unknown as Blob)
+  }
+  return request<Listing>(`/api/v1/market/listings/${id}/media/`, { method: 'POST', body })
+}
+
+export function removeListingMedia(id: number, mediaId: number) {
+  return request<void>(`/api/v1/market/listings/${id}/media/${mediaId}/`, { method: 'DELETE' })
+}
+
+/** Puts the photos and video in this order; the first is the cover. */
+export function orderListingMedia(id: number, order: number[]) {
+  return request<Listing>(`/api/v1/market/listings/${id}/media/order/`, {
+    method: 'PUT',
+    body: JSON.stringify({ order }),
+  })
+}
+
+export function sendInterest(id: number, interest: { quantity: string | null; message: string }) {
+  return request<ListingInterest>(`/api/v1/market/listings/${id}/interest/`, post(interest))
+}
+
+/** Everyone interested (the seller only). */
+export function getInterests(id: number) {
+  return request<ListingInterest[]>(`/api/v1/market/listings/${id}/interest/`)
 }

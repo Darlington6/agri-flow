@@ -18,11 +18,14 @@ export function DateField({
   value,
   onChange,
   error,
+  future = false,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   error?: string | null
+  /** Dates ahead are fine (e.g. when something will be available). */
+  future?: boolean
 }) {
   const { t } = useI18n()
   const [year = '', month = '', day = ''] = value.split('-')
@@ -31,7 +34,8 @@ export function DateField({
 
   function change(next: typeof parts) {
     setParts(next)
-    const checked = birthDate(next.day, next.month, next.year)
+    // Far enough ahead that `future` dates pass the not-in-the-future check.
+    const checked = birthDate(next.day, next.month, next.year, future ? new Date(9999, 0, 1) : undefined)
     if ('value' in checked) {
       setProblem(null)
       onChange(checked.value)

@@ -7,6 +7,7 @@ import type {
   ProductionCycle,
   HarvestForecast,
   MarketplaceListing,
+  ListingInterest,
   ListingStatus,
   DeliveryJob,
   DeliveryJobStatus,
@@ -73,6 +74,8 @@ interface PlatformDataValue {
   productionCycles: ProductionCycle[]
   harvestForecasts: HarvestForecast[]
   listings: MarketplaceListing[]
+  /** People who said they'd like a listing, newest first. */
+  interests: ListingInterest[]
   deliveryJobs: DeliveryJob[]
   messages: ChatMessage[]
   kycOverrides: Record<string, KycStatus>
@@ -85,6 +88,9 @@ interface PlatformDataValue {
   setKycStatus: (entityId: string, status: KycStatus) => void
   createListing: (listing: MarketplaceListing) => void
   setListingStatus: (listingId: string, status: ListingStatus) => void
+  expressInterest: (interest: ListingInterest) => void
+  updateListing: (listing: MarketplaceListing) => void
+  removeListing: (listingId: string) => void
   assignDeliveryPartner: (jobId: string, partnerId: string) => void
   setDeliveryStatus: (jobId: string, status: DeliveryJobStatus) => void
   sendMessage: (contractId: string, senderRole: ChatMessage['senderRole'], senderName: string, text: string) => void
@@ -113,6 +119,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
   const [productionCycles, setProductionCycles] = useState<ProductionCycle[]>(seedProductionCycles)
   const [harvestForecasts, setHarvestForecasts] = useState<HarvestForecast[]>(seedHarvestForecasts)
   const [listings, setListings] = useState<MarketplaceListing[]>(seedListings)
+  const [interests, setInterests] = useState<ListingInterest[]>([])
   const [deliveryJobs, setDeliveryJobs] = useState<DeliveryJob[]>(seedDeliveryJobs)
   const [messages, setMessages] = useState<ChatMessage[]>(SEED_MESSAGES)
   const [kycOverrides, setKycOverrides] = useState<Record<string, KycStatus>>({})
@@ -252,6 +259,19 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
     setListings((prev) => prev.map((l) => (l.id === listingId ? { ...l, status } : l)))
   }, [])
 
+  const expressInterest = useCallback((interest: ListingInterest) => {
+    setInterests((prev) => [interest, ...prev])
+  }, [])
+
+  const updateListing = useCallback((listing: MarketplaceListing) => {
+    setListings((prev) => prev.map((l) => (l.id === listing.id ? listing : l)))
+  }, [])
+
+  const removeListing = useCallback((listingId: string) => {
+    setListings((prev) => prev.filter((l) => l.id !== listingId))
+    setInterests((prev) => prev.filter((i) => i.listingId !== listingId))
+  }, [])
+
   const assignDeliveryPartner = useCallback((jobId: string, partnerId: string) => {
     setDeliveryJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, partnerId, status: 'Assigned' } : j)))
   }, [])
@@ -285,6 +305,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       productionCycles,
       harvestForecasts,
       listings,
+      interests,
       deliveryJobs,
       messages,
       kycOverrides,
@@ -296,6 +317,9 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       setKycStatus,
       createListing,
       setListingStatus,
+      expressInterest,
+      updateListing,
+      removeListing,
       assignDeliveryPartner,
       setDeliveryStatus,
       sendMessage,
@@ -309,6 +333,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       productionCycles,
       harvestForecasts,
       listings,
+      interests,
       deliveryJobs,
       messages,
       kycOverrides,
@@ -320,6 +345,9 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       setKycStatus,
       createListing,
       setListingStatus,
+      expressInterest,
+      updateListing,
+      removeListing,
       assignDeliveryPartner,
       setDeliveryStatus,
       sendMessage,

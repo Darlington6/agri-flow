@@ -45,3 +45,6 @@ export const radius = { md: 12, lg: 20, pill: 999 } as const
 
 /** Content never gets wider than this on tablets and desktop browsers. */
 export const maxContentWidth = 480
+
+/** Lists and grids (the marketplace) use more of a wide screen; forms stay narrow. */
+export const wideContentWidth = 1200

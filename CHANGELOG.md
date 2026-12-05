@@ -138,6 +138,23 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Added
 
+- **The Marketplace, for real**: the API's `market` app (`/api/v1/market/`, migration `market.0001_initial`)
+  and the Expo app's Marketplace (iOS, Android and web), from home for everyone. Listings in the viewer's
+  country with search, category tabs and counts, crop and province filters and sorting; a listing's page with
+  its photos and video, the seller, and "I'm interested"; sellers post, edit (photos included: add, remove,
+  choose the cover), mark reserved or sold, delete, and see who's interested and their messages. Photos are
+  shrunk on the phone to 1600 px before they upload (`expo-image-manipulator`) and videos play with
+  `expo-video`, so the development build needs making again. Uploads are on locally (`LISTING_MEDIA_UPLOADS`)
+  and off on deployed servers until file storage is chosen. List screens now use more of a wide screen.
+- The demo's Marketplace, rebuilt as the template for the real one: five categories (produce, farm inputs,
+  equipment for sale or hire, farm residue, and other, where the seller says what it is) with counts, search, crop and province filters, sorting, sold
+  listings hidden unless asked for, and cards with a cover photo or video, price per unit, quantity, place and
+  date. Each listing has its own page (`/marketplace/:id`) with a gallery, the seller, and "I'm interested"
+  (how much, and a message), which the seller sees on their listing; sellers edit (`/marketplace/:id/edit`),
+  mark reserved or sold, and delete after confirming. Farmers and cooperatives post from `/marketplace/new`, starting from a recorded harvest if they like, with up to 8 photos
+  (shrunk on the device to 1600 px) and one video of up to 60 seconds. Everyone can browse, field agents and
+  delivery partners included; staff can edit or take down any listing. Photos only where a licensed photo shows
+  what's for sale.
 - `npm run check`: runs everything CI runs, both security audits included, before a push (`scripts/check.sh`).
 - Field agents' regions: staff assign provinces to a field agent in `/admin` (Field agent areas), and the agent
   sets up farmers' accounts only there, with only those provinces offered (web app and Expo app, as the demo's
