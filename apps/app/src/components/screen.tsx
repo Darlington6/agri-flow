@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-import { maxContentWidth, space, usePalette } from '@/theme'
+import { maxContentWidth, space, usePalette, wideContentWidth } from '@/theme'
 
 import { LogoGlow } from './logo-glow'
 import { LogoMark } from './logo-mark'
@@ -14,6 +14,7 @@ import { LogoMark } from './logo-mark'
  * behind the content (welcome, sign-in and home screens; not busy ones).
  * `glow` adds the illuminated mark from the top corner, `breathing` or `still`.
  * `header` stays at the top (a Back link) while the content is centred.
+ * `wide` lets lists and grids use more of a tablet or desktop screen.
  *
  * When the keyboard opens, the screen shrinks to the space above it, so the
  * field and its buttons move up with it (on Android too: apps draw behind the
@@ -25,13 +26,16 @@ export function Screen({
   backdrop = false,
   glow,
   header,
+  wide = false,
 }: {
   children: ReactNode
   centered?: boolean
   backdrop?: boolean
   glow?: 'still' | 'breathing'
   header?: ReactNode
+  wide?: boolean
 }) {
+  const column = [styles.column, wide && styles.wide]
   const palette = usePalette()
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: palette.canvas }]}>
@@ -40,14 +44,14 @@ export function Screen({
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         {header && (
           <View style={styles.header}>
-            <View style={styles.column}>{header}</View>
+            <View style={column}>{header}</View>
           </View>
         )}
         <ScrollView
           contentContainerStyle={[styles.scroll, header ? styles.underHeader : null, centered && styles.centered]}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.column}>{children}</View>
+          <View style={column}>{children}</View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -87,6 +91,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: space.lg, paddingTop: space.sm, alignItems: 'center' },
   underHeader: { paddingTop: space.sm },
   column: { width: '100%', maxWidth: maxContentWidth, gap: space.md },
+  wide: { maxWidth: wideContentWidth },
   // Faint enough that grey text over it keeps 4.5:1 (4.65:1 at the darkest point).
   backdrop: { position: 'absolute', opacity: 0.05 },
 })

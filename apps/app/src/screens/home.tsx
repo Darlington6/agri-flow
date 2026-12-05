@@ -48,6 +48,8 @@ export function Home() {
       {who ? <Text color="muted">{t('home.signedInAs', { who })}</Text> : null}
       {offline && <Message>{t('home.offline')}</Message>}
       <Text>{t('home.ready.body')}</Text>
+      {/* Everyone can browse what's for sale; farmers and cooperatives sell there. */}
+      <Button label={t('home.marketplace')} onPress={() => router.push('/marketplace')} />
 
       {profiles?.length === 0 && <Text>{t('home.staff', { roles: user.roles.map((r) => r.name).join(', ') })}</Text>}
       {user.roles.some((r) => r.slug === 'field_agent') ? (

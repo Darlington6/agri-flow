@@ -54,9 +54,16 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "AgriFlow uses your photos so you can add a picture of a farmer's signed agreement form.",
-          "cameraPermission": "AgriFlow uses the camera so you can take a picture of a farmer's signed agreement form.",
+          "photosPermission": "AgriFlow uses your photos and videos so you can show what you're selling, or add a picture of a farmer's signed agreement form.",
+          "cameraPermission": "AgriFlow uses the camera so you can photograph what you're selling, or a farmer's signed agreement form.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": false,
+          "supportsPictureInPicture": false
         }
       ]
     ],
