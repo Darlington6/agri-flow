@@ -1,3 +1,4 @@
+import uuid
 from datetime import date
 
 import pytest
@@ -99,6 +100,50 @@ def test_by_a_code_the_farmer_reads_out(manager):
     assert response.status_code == 201
     assert response.json()["phone_number"] == "+250788123456"
     assert AssistedConsent.objects.get().method == "sms_code"
+
+
+KEY = "6f1c2a1e-6b9b-4c8e-9a51-0d6c7f3b2e10"
+
+
+def test_the_same_form_sent_twice_sets_up_one_account(manager):
+    # A double tap, or a retry after a slow reply (or a failed photo upload).
+    client = client_for(manager)
+    first = client.post(URL, farmer_form(request_key=KEY), format="json")
+    again = client.post(URL, farmer_form(request_key=KEY), format="json")
+    assert first.status_code == again.status_code == 201
+    assert again.json()["id"] == first.json()["id"]
+    assert User.objects.filter(managed_by=manager).count() == 1
+    assert len(client.get(URL).json()["farmers"]) == 1
+
+    # Another form (a new key, or none) is another farmer, even with the same name.
+    other = client.post(URL, farmer_form(request_key=str(uuid.uuid4())), format="json")
+    assert other.json()["id"] != first.json()["id"]
+    assert client.post(URL, farmer_form(), format="json").status_code == 201
+    assert User.objects.filter(managed_by=manager).count() == 3
+
+
+def test_a_retry_after_the_code_was_used_returns_the_account(manager):
+    code = request_consent_code("+250788123456")
+    form = farmer_form(
+        phone_number="+250 788 123 456",
+        consent_method="sms_code",
+        consent_code=code,
+        request_key=KEY,
+    )
+    client = client_for(manager)
+    first = client.post(URL, form, format="json")
+    # The number now has an account and the code is used, but it's the same form.
+    again = client.post(URL, form, format="json")
+    assert again.status_code == 201
+    assert again.json()["id"] == first.json()["id"]
+
+
+def test_someone_elses_form_key_isnt_theirs(manager, agent):
+    client_for(manager).post(URL, farmer_form(request_key=KEY), format="json")
+    response = client_for(agent).post(URL, farmer_form(request_key=KEY), format="json")
+    # Not handed someone else's farmer; the key is already taken, so it's refused.
+    assert response.status_code == 400
+    assert User.objects.filter(managed_by=agent).count() == 0
 
 
 def test_a_code_needs_a_phone_and_paper_needs_the_tick(manager):

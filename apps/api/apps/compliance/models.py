@@ -94,6 +94,10 @@ class AssistedConsent(models.Model):
     recorded_at = models.DateTimeField(auto_now_add=True)
     # A photo (or PDF) of the signed form, where file uploads are switched on.
     form_photo = models.FileField(upload_to=consent_form_path, blank=True)
+    # The set-up form's one-time key: if the same form is sent twice (a
+    # double tap, or a retry after a slow or failed reply), the second gets
+    # the account the first created instead of setting up another.
+    request_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
 
     class Meta:
         verbose_name = "assisted consent"

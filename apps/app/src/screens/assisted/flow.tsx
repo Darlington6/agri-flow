@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { ApiError, OfflineError } from '@/auth'
@@ -13,6 +13,7 @@ import { TextField } from '@/components/text-field'
 import { useI18n, type Translate } from '@/i18n'
 import { printConsentForm } from '@/lib/consent-form'
 import { formatPhone } from '@/lib/phone'
+import { newRequestKey } from '@/lib/request-key'
 import type {
   AssistedFarmer,
   ConsentMethod,
@@ -113,6 +114,8 @@ export function AssistedFlow({
   const [farm, setFarm] = useState<(Partial<FarmerDetails> & { cooperative_id?: number | null }) | null>(null)
   const [options, setOptions] = useState<SetupOptions | null>(null)
   const [created, setCreated] = useState<AssistedFarmer | null>(null)
+  // Sending this form again returns the account it already set up.
+  const [requestKey] = useState(newRequestKey)
 
   useEffect(() => {
     driver.loadOptions(driver.country).then(
@@ -204,6 +207,7 @@ export function AssistedFlow({
               farm: farmDetails,
               cooperative_id: driver.ownCooperative ? null : (cooperative_id ?? null),
               ...consent,
+              request_key: requestKey,
             })
             if (photo) await driver.uploadForm(result.id, photo)
             setCreated(result)
@@ -265,7 +269,12 @@ function Agreement({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Set at once, unlike busy, so a quick double tap is ignored.
+  const inFlight = useRef(false)
+
   async function run(action: () => Promise<void>) {
+    if (inFlight.current) return
+    inFlight.current = true
     setBusy(true)
     setError(null)
     try {
@@ -273,6 +282,7 @@ function Agreement({
     } catch (err) {
       setError(messageFor(err, t))
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }

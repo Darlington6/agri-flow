@@ -178,4 +178,6 @@ export interface NewAssistedFarmer {
   consent_method: ConsentMethod
   consent_code?: string
   signed_paper_form?: boolean
+  /** One per form, so sending it twice sets up one account. */
+  request_key?: string
 }

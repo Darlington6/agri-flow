@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, Printer } from 'lucide-react'
 import { Button, Card, inputClass, ProgressBar } from '@/components/ui'
 import { PhoneInput } from '@/components/ui/PhoneInput'
@@ -19,6 +19,7 @@ import { isoDate } from '@/lib/harvests'
 import { isMinor } from '@/lib/onboarding'
 import { inAreas } from '@/lib/areas'
 import { formatPhone } from '@/lib/phone'
+import { newRequestKey } from '@/lib/requestKey'
 
 /**
  * Where the flow reads from and saves to: the API for real accounts, or
@@ -86,6 +87,8 @@ export function AssistedSignUp({ driver, onDone }: { driver: AssistedDriver; onD
   const [options, setOptions] = useState<SetupOptions | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [created, setCreated] = useState<AssistedFarmer | null>(null)
+  // Sending this form again returns the account it already set up.
+  const [requestKey] = useState(newRequestKey)
 
   useEffect(() => {
     driver
@@ -116,6 +119,7 @@ export function AssistedSignUp({ driver, onDone }: { driver: AssistedDriver; onD
       farm: farmDetails,
       cooperative_id: driver.ownCooperative ? null : (cooperative_id ?? null),
       ...consent,
+      request_key: requestKey,
     }
   }
 
@@ -281,7 +285,12 @@ function Agreement({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Set at once, unlike busy, so a quick second click is ignored.
+  const inFlight = useRef(false)
+
   async function run(action: () => Promise<void>) {
+    if (inFlight.current) return
+    inFlight.current = true
     setBusy(true)
     setError(null)
     try {
@@ -293,6 +302,7 @@ function Agreement({
           : message(err),
       )
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }

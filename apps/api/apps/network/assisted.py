@@ -11,6 +11,8 @@ The person who set it up manages it (User.managed_by) until the farmer
 signs in with their own phone number, which hands it over to them.
 """
 
+import uuid
+
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -83,6 +85,8 @@ class AssistedFarmerSerializer(serializers.Serializer):
     # The code the farmer read out (sms_code), or that they signed the form (paper).
     consent_code = serializers.RegexField(r"^\d{6}$", required=False, allow_blank=True)
     signed_paper_form = serializers.BooleanField(required=False, default=False)
+    # One per form, made by the app (see already_set_up).
+    request_key = serializers.UUIDField(required=False, allow_null=True)
 
     def validate_display_name(self, value):
         value = " ".join(value.split())
@@ -115,10 +119,32 @@ class AssistedFarmerSerializer(serializers.Serializer):
         return attrs
 
 
+def already_set_up(actor, key) -> User | None:
+    """The account this person already set up from the same form, if any.
+    Checked before anything else: the phone number now has an account and
+    the code has been used, so the form would no longer pass."""
+    if not key:
+        return None
+    try:
+        key = uuid.UUID(str(key))
+    except ValueError:
+        return None
+    consent = (
+        AssistedConsent.objects.filter(request_key=key, recorded_by=actor)
+        .select_related("user")
+        .first()
+    )
+    return consent.user if consent else None
+
+
 def set_up(actor, data: dict, country: str) -> User:
     """Creates the farmer's account, private details, farm and agreement,
-    and, with a cooperative, a confirmed membership. All or nothing."""
+    and, with a cooperative, a confirmed membership. All or nothing. The
+    same form sent again returns the account it already created."""
     check_allowed(actor)
+    existing = already_set_up(actor, data.get("request_key"))
+    if existing is not None:
+        return existing
     form = AssistedFarmerSerializer(data=data)
     form.is_valid(raise_exception=True)
     values = form.validated_data
@@ -185,8 +211,13 @@ def set_up(actor, data: dict, country: str) -> User:
                 method=values["consent_method"],
                 terms_version=settings.TERMS_VERSION,
                 recorded_by=actor,
+                request_key=values.get("request_key"),
             )
     except IntegrityError as exc:
+        # Two copies of the same form at once: the first one won.
+        existing = already_set_up(actor, values.get("request_key"))
+        if existing is not None:
+            return existing
         raise serializers.ValidationError(
             {"phone_number": "This phone number already has an account."}
         ) from exc

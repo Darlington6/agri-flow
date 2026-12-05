@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
@@ -149,6 +149,49 @@ describe('AssistedFlow', () => {
       type: 'image/jpeg',
     })
     expect(jest.requireMock('expo-print').printAsync).toHaveBeenCalled()
+  }, 30_000)
+
+  it('sets up one account however often the form is sent', async () => {
+    // The photo fails the first time, so they try again: the same form, the same key.
+    const uploadForm = jest.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined)
+    const base = fakeDriver()
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const setUp = jest.fn(async (farmer: Parameters<AssistedDriver['setUp']>[0]) => {
+      await held
+      return base.setUp(farmer)
+    })
+    const driver = fakeDriver({ uploadForm, setUp })
+    await render(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <I18nProvider>
+          <AssistedFlow driver={driver} onDone={() => {}} />
+        </I18nProvider>
+      </SafeAreaProvider>,
+    )
+    await aboutTheFarmer()
+    await fireEvent.press(await screen.findByRole('button', { name: 'Continue without a phone' }))
+    await theirFarm()
+    await fireEvent.press(await screen.findByRole('button', { name: 'Take a photo' }))
+    expect(await screen.findByText('Photo added.')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('checkbox', { name: /They signed the form/ }))
+
+    const submit = screen.getByRole('button', { name: 'Set up their account' })
+    // A second tap while the first is still on its way is ignored.
+    await act(async () => {
+      void fireEvent.press(submit)
+      void fireEvent.press(submit)
+      release()
+    })
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeOnTheScreen()
+    expect(driver.setUp).toHaveBeenCalledTimes(1)
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Set up their account' }))
+    expect(await screen.findByText(/Jeanne M\.’s account is set up/)).toBeOnTheScreen()
+    const keys = jest.mocked(driver.setUp).mock.calls.map(([farmer]) => farmer.request_key)
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
+    expect(keys[1]).toBe(keys[0])
   }, 30_000)
 
   it('or by a code texted to their phone, which they read out', async () => {
