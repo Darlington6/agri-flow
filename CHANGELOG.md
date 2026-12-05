@@ -7,6 +7,8 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Security
 
+- `glob` is held at 14.0.6 or later (GHSA-c6wh-w8c3-cv3g, moderate) and `minimatch` at 11.0.10 or later (low).
+  The old `glob` 7 came in through Jest's coverage tooling in the Expo app, so `test-exclude` is held at 7.
 - `cross-spawn` is held at 7.1.2 or later across the repo (GHSA-ghv9-86vm-4v8m, critical: command injection on
   Windows). Jest, Expo and other build tools brought in 7.0.6, which stopped every PR at the CI audit.
 - `glob` and `minimatch` are held at their fixed versions (14.0.2+ and 11.0.1+) across the repo. The Expo app's
@@ -136,6 +138,7 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Added
 
+- `npm run check`: runs everything CI runs, both security audits included, before a push (`scripts/check.sh`).
 - Continue with Google in the Expo app on iOS and Android, with Google's own sign-in on the device
   (`@react-native-google-signin/google-signin`). It needs a development or store build, made with EAS
   (`apps/app/eas.json`: development, simulator, preview and production profiles), so the button stays hidden

@@ -266,6 +266,17 @@ docker compose up        # api: http://localhost:8000/api/v1/health/   web: http
 
 To run the API outside Docker with uv, see [apps/api/README.md](apps/api/README.md).
 
+**Before pushing**, run what CI runs (lint, format, typecheck, build, tests, the API's checks and tests, and
+both security audits) in one go:
+
+```bash
+npm run check
+```
+
+The API steps use `apps/api/.venv`; the Python audit makes its own small venv outside the repo on the first
+run. An audit can still fail after a push when a new advisory is published; the weekly Audit workflow catches
+that.
+
 ## Current prototype limitations
 
 - Two ways in: `/signin` is **real** sign-up and sign-in (Google, phone code or email link, JWT, against the API),
