@@ -8,15 +8,17 @@ import { useEffect } from 'react'
 import { AuthProvider, useAuth } from '@/auth'
 import { I18nProvider } from '@/i18n'
 import { Unreachable } from '@/screens/unreachable'
-import { colors, fontFiles, useScheme } from '@/theme'
+import { colors, fontFiles, ThemePreferenceProvider, useScheme } from '@/theme'
 
 SplashScreen.preventAutoHideAsync()
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <App />
-    </AuthProvider>
+    <ThemePreferenceProvider>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </ThemePreferenceProvider>
   )
 }
 
@@ -80,6 +82,8 @@ function App() {
               <Stack.Screen name="members" />
               <Stack.Screen name="harvests" />
               <Stack.Screen name="set-up-farmers" />
+              <Stack.Screen name="account" />
+              <Stack.Screen name="add-role" />
             </Stack.Protected>
             <Stack.Screen name="auth/google" />
           </Stack>

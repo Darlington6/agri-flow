@@ -474,21 +474,27 @@ function PlaceStep({
   )
 }
 
-/** Choose a role, then give its details. Roles they already have aren't offered again. */
-function RoleStep({
+/**
+ * Choose a role, then give its details. Roles they already have aren't
+ * offered again. While setting up, someone who already chose (and came back
+ * a step) is told so; adding another role later (`adding`) offers the rest.
+ */
+export function RoleStep({
   country,
   held,
   picked,
   onPick,
   onChosen,
   onContinue,
+  adding = false,
 }: {
   country: string
   held: SelfServeRole[]
   picked: SelfServeRole | null
   onPick: (role: SelfServeRole | null) => void
   onChosen: (role: SelfServeRole) => void
-  onContinue: () => void
+  onContinue?: () => void
+  adding?: boolean
 }) {
   const { t } = useI18n()
   const palette = usePalette()
@@ -510,7 +516,7 @@ function RoleStep({
   }, [picked, country, attempt, t])
 
   // Already chose (came back a step): say so and carry on.
-  if (held.length && !picked) {
+  if (held.length && !picked && !adding) {
     const names = held.map((r) => t(`welcome.role.${r}`).toLowerCase())
     const list =
       names.length > 1
@@ -519,7 +525,7 @@ function RoleStep({
     return (
       <>
         <Text>{t('welcome.role.held', { roles: list })}</Text>
-        <Button label={t('common.continue')} onPress={onContinue} />
+        <Button label={t('common.continue')} onPress={() => onContinue?.()} />
       </>
     )
   }
