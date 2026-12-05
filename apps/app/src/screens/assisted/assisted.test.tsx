@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { I18nProvider } from '@/i18n'
 import type { SetupOptions } from '@/onboarding'
 
-import { AssistedFlow, type AssistedDriver } from './flow'
+import { AssistedFlow, inAreas, type AssistedDriver } from './flow'
 
 jest.mock('expo-image-picker', () => ({
   requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
@@ -82,6 +82,33 @@ async function theirFarm() {
 }
 
 describe('AssistedFlow', () => {
+  it('offers a field agent only their regions', async () => {
+    const twoRegions = {
+      ...OPTIONS,
+      regions: [...OPTIONS.regions!, { name: 'Western Province', districts: ['Rubavu'] }],
+    }
+    const driver = fakeDriver({
+      ownCooperative: null,
+      areas: ['Western Province'],
+      loadOptions: jest.fn(async () => twoRegions),
+    })
+    await render(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <I18nProvider>
+          <AssistedFlow driver={driver} onDone={() => {}} />
+        </I18nProvider>
+      </SafeAreaProvider>,
+    )
+    await aboutTheFarmer()
+    await fireEvent.press(await screen.findByRole('button', { name: 'Continue without a phone' }))
+
+    expect(await screen.findByText('You set up farmers in Western Province.')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Province: Choose…' }))
+    expect(screen.getByRole('button', { name: 'Western Province' })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Northern Province' })).toBeNull()
+    expect(inAreas(OPTIONS, [])).toBe(OPTIONS)
+  })
+
   it('sets up a farmer with no phone who signs a paper form, with its photo', async () => {
     const driver = fakeDriver()
     await render(

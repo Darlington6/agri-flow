@@ -196,6 +196,7 @@ export const en = {
   'home.members.confirm': 'Confirm members',
   'home.members.see': 'See members',
 
+  'assisted.farm.areas': 'You set up farmers in {regions}.',
   'assisted.title': 'Farmers you set up',
   'assisted.intro':
     'For farmers without a smartphone: set up their account with them, and manage it until they sign in with their own phone.',

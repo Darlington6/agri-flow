@@ -44,11 +44,25 @@ export interface AssistedDriver {
   /** A manager's own cooperative (farmers join it); null for field agents, who choose one. */
   ownCooperative: string | null
   photoUploads: boolean
+  /** A field agent's regions, where they set farmers up; empty: anywhere in the country. */
+  areas?: string[]
   termsVersion: string
   loadOptions: (country: string) => Promise<SetupOptions>
   requestCode: (phone: string) => Promise<{ debugCode?: string }>
   setUp: (farmer: NewAssistedFarmer) => Promise<AssistedFarmer>
   uploadForm: (farmerId: number, photo: PickedPhoto) => Promise<void>
+}
+
+/** Only a field agent's regions to choose from, where the country has a list (none assigned: all). */
+export function inAreas(options: SetupOptions, areas: string[]): SetupOptions {
+  if (!areas.length || !options.regions) return options
+  return { ...options, regions: options.regions.filter((r) => areas.includes(r.name)) }
+}
+
+function listOf(items: string[], t: Translate): string {
+  return items.length > 1
+    ? t('welcome.role.and', { first: items.slice(0, -1).join(', '), second: items.at(-1)! })
+    : items[0]
 }
 
 type Step = 'about' | 'phone' | 'farm' | 'agreement' | 'done'
@@ -101,7 +115,10 @@ export function AssistedFlow({
   const [created, setCreated] = useState<AssistedFarmer | null>(null)
 
   useEffect(() => {
-    driver.loadOptions(driver.country).then(setOptions, () => setOptions(null))
+    driver.loadOptions(driver.country).then(
+      (loaded) => setOptions(inAreas(loaded, driver.areas ?? [])),
+      () => setOptions(null),
+    )
   }, [driver])
 
   const index = STEPS.indexOf(step)
@@ -152,16 +169,21 @@ export function AssistedFlow({
 
       {step === 'farm' ? (
         options ? (
-          <RoleDetailsForm
-            role="farmer"
-            options={options}
-            submitLabel={t('common.continue')}
-            fixedCooperative={driver.ownCooperative ?? undefined}
-            onSubmit={async (details) => {
-              setFarm(details)
-              setStep('agreement')
-            }}
-          />
+          <>
+            {driver.areas?.length ? (
+              <Text color="muted">{t('assisted.farm.areas', { regions: listOf(driver.areas, t) })}</Text>
+            ) : null}
+            <RoleDetailsForm
+              role="farmer"
+              options={options}
+              submitLabel={t('common.continue')}
+              fixedCooperative={driver.ownCooperative ?? undefined}
+              onSubmit={async (details) => {
+                setFarm(details)
+                setStep('agreement')
+              }}
+            />
+          </>
         ) : (
           <Text color="muted">{t('common.loading')}</Text>
         )
