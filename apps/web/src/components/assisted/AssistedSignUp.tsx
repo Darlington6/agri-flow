@@ -17,6 +17,7 @@ import {
 import { printConsentForm } from '@/lib/consentForm'
 import { isoDate } from '@/lib/harvests'
 import { isMinor } from '@/lib/onboarding'
+import { inAreas } from '@/lib/areas'
 import { formatPhone } from '@/lib/phone'
 
 /**
@@ -31,6 +32,8 @@ export interface AssistedDriver {
   ownCooperative: string | null
   /** Whether a photo of the signed form can be stored here. */
   photoUploads: boolean
+  /** A field agent's regions, where they set farmers up; empty: anywhere in the country. */
+  areas?: string[]
   termsVersion: string
   loadOptions: (country: string) => Promise<SetupOptions>
   /** debugCode: a local API's; demoCode: the demo's (no text is sent). */
@@ -59,6 +62,11 @@ const EMPTY_ABOUT: About = {
   guardianRelationship: '',
 }
 
+/** "A", "A and B", "A, B and C". */
+function listOf(items: string[]) {
+  return items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0]
+}
+
 function message(err: unknown) {
   return err instanceof ApiError ? err.message : 'Something went wrong. Try again.'
 }
@@ -82,7 +90,7 @@ export function AssistedSignUp({ driver, onDone }: { driver: AssistedDriver; onD
   useEffect(() => {
     driver
       .loadOptions(driver.country)
-      .then(setOptions)
+      .then((loaded) => setOptions(inAreas(loaded, driver.areas ?? [])))
       .catch((err) => setLoadError(message(err)))
   }, [driver])
 
@@ -166,19 +174,24 @@ export function AssistedSignUp({ driver, onDone }: { driver: AssistedDriver; onD
             ) : !options ? (
               <p className="text-sm text-ink-600">Loading…</p>
             ) : (
-              <RoleDetailsForm
-                role="farmer"
-                options={options}
-                initial={farm ?? undefined}
-                fixedCooperative={driver.ownCooperative ?? undefined}
-                submitLabel="Continue"
-                busyLabel="Continue"
-                secondary={<BackButton onClick={back} />}
-                onSubmit={async (details) => {
-                  setFarm(details)
-                  setStep('agreement')
-                }}
-              />
+              <>
+                {driver.areas?.length ? (
+                  <p className="mb-4 text-sm text-ink-600">You set up farmers in {listOf(driver.areas)}.</p>
+                ) : null}
+                <RoleDetailsForm
+                  role="farmer"
+                  options={options}
+                  initial={farm ?? undefined}
+                  fixedCooperative={driver.ownCooperative ?? undefined}
+                  submitLabel="Continue"
+                  busyLabel="Continue"
+                  secondary={<BackButton onClick={back} />}
+                  onSubmit={async (details) => {
+                    setFarm(details)
+                    setStep('agreement')
+                  }}
+                />
+              </>
             ))}
 
           {step === 'agreement' && (

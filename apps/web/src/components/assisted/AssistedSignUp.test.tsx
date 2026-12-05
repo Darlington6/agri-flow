@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { SetupOptions } from '@/lib/apiClient'
+import { inAreas } from '@/lib/areas'
 import { AssistedSignUp, type AssistedDriver } from './AssistedSignUp'
 
 const OPTIONS: SetupOptions = {
@@ -115,5 +116,33 @@ describe('AssistedSignUp', () => {
       expect.objectContaining({ consent_method: 'sms_code', consent_code: '123456', cooperative_id: 4 }),
     )
     expect(driver.uploadForm).not.toHaveBeenCalled()
+  })
+
+  it('offers a field agent only their regions', async () => {
+    const twoRegions = {
+      ...OPTIONS,
+      regions: [...OPTIONS.regions!, { name: 'Western Province', districts: ['Rubavu'] }],
+    }
+    const driver = fakeDriver({
+      ownCooperative: null,
+      areas: ['Western Province'],
+      loadOptions: vi.fn(async () => twoRegions),
+    })
+    render(<AssistedSignUp driver={driver} onDone={() => {}} />)
+    await aboutAndFarm()
+    await userEvent.click(screen.getByRole('button', { name: 'Continue without a phone' }))
+
+    expect(await screen.findByText('You set up farmers in Western Province.')).toBeInTheDocument()
+    const provinces = screen.getByLabelText('Province')
+    expect([...provinces.querySelectorAll('option')].map((o) => o.textContent)).not.toContain('Northern Province')
+    expect([...provinces.querySelectorAll('option')].map((o) => o.textContent)).toContain('Western Province')
+  })
+})
+
+describe('inAreas', () => {
+  it('keeps every region when none are assigned, or the country has no list', () => {
+    expect(inAreas(OPTIONS, [])).toBe(OPTIONS)
+    const typed = { ...OPTIONS, regions: null }
+    expect(inAreas(typed, ['Western Province'])).toBe(typed)
   })
 })
