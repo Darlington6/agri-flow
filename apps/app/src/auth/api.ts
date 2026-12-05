@@ -176,6 +176,11 @@ export function confirmPhoneAdd(phoneNumber: string, code: string) {
   return request<AuthUser>('/api/v1/auth/me/phone/confirm/', post({ phone_number: phoneNumber, code }))
 }
 
+/** Emails a link that adds the address once opened (on any device; no sign-in needed there). */
+export function requestEmailAdd(email: string) {
+  return request<{ debug_link?: string }>('/api/v1/auth/me/email/', post({ email }))
+}
+
 // ── Setting up an account ────────────────────────────────────────────────
 
 export function getOnboarding() {
@@ -258,7 +263,10 @@ export function recordMemberHarvest(membershipId: number, harvest: NewHarvest) {
 // ── Accounts set up for farmers (assisted sign-up) ──────────────────────
 
 export function getAssistedFarmers() {
-  return request<{ photo_uploads: boolean; farmers: AssistedFarmer[] }>('/api/v1/network/assisted-farmers/')
+  // areas: a field agent's regions; empty for anywhere in their country.
+  return request<{ photo_uploads: boolean; areas: string[]; farmers: AssistedFarmer[] }>(
+    '/api/v1/network/assisted-farmers/',
+  )
 }
 
 export function requestConsentCode(phoneNumber: string) {
@@ -294,6 +302,10 @@ export function getProfiles() {
 
 export function createProfile<R extends SelfServeRole>(role: R, details: Partial<RoleDetails[R]>) {
   return request<Profile>('/api/v1/network/profiles/', post({ ...details, role }))
+}
+
+export function updateProfile<R extends SelfServeRole>(role: R, details: Partial<RoleDetails[R]>) {
+  return request<Profile>(`/api/v1/network/profiles/${role}/`, { method: 'PATCH', body: JSON.stringify(details) })
 }
 
 /** Retires the refresh token on the server. Best effort: offline, it expires on its own. */

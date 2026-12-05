@@ -61,6 +61,7 @@ export function Home() {
       ))}
       {failed && !offline && !profiles && <Message tone="risk">{t('home.rolesFailed')}</Message>}
 
+      <Button variant="secondary" label={t('home.account')} onPress={() => router.push('/account')} />
       <Button variant="secondary" label={t('home.signOut')} onPress={signOut} />
     </Screen>
   )

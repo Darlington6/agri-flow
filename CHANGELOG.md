@@ -139,6 +139,13 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 ### Added
 
 - `npm run check`: runs everything CI runs, both security audits included, before a push (`scripts/check.sh`).
+- Field agents' regions: staff assign provinces to a field agent in `/admin` (Field agent areas), and the agent
+  sets up farmers' accounts only there, with only those provinces offered (web app and Expo app, as the demo's
+  field agent already had). An agent with none assigned still covers their whole country. API migration
+  `network.0003_field_agent_areas`.
+- The Expo app's account page, as the web app's: adding a phone number or email to sign in with, the name others
+  see, country and language, editing each role's details, adding another role, and light, dark or the device's
+  setting (kept on the device). Reached from home.
 - Continue with Google in the Expo app on iOS and Android, with Google's own sign-in on the device
   (`@react-native-google-signin/google-signin`). It needs a development or store build, made with EAS
   (`apps/app/eas.json`: development, simulator, preview and production profiles), so the button stays hidden
@@ -322,6 +329,11 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Fixed
 
+- Setting up a farmer's account could make two: a double tap, or trying again after a slow reply or a failed
+  photo upload, sent the form twice, and the second set up the same farmer again. Each form now carries a
+  one-time key, and the same form sent again returns the account it already set up (web app, Expo app and
+  demo); a second tap while the first is on its way is ignored. API migration
+  `compliance.0004_assisted_consent_request_key`. Any duplicate already made can be deleted in `/admin`.
 - Trying sign-in over and over locally no longer locks you out for an hour: local Docker allows 100 texts or
   emails an hour per caller and 50 emails per address (`SIGN_IN_THROTTLE_RATE`, `EMAILS_PER_ADDRESS_PER_HOUR`).
   Tests, staging and production keep 5 of each.

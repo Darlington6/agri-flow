@@ -118,16 +118,18 @@ phone number (optional), and agreeing to the terms and privacy notice.
 
 ## Accounts set up for farmers (`/api/v1/network/assisted-farmers/`)
 
-Many farmers have no smartphone. A cooperative's manager, or a field agent (staff role `field_agent`, anywhere in
-their country), sets the account up with them; the account records who manages it (`User.managed_by`) until the
+Many farmers have no smartphone. A cooperative's manager, or a field agent (staff role `field_agent`), sets the
+account up with them. Staff assign field agents their regions in `/admin` (Field agent areas, from the country's
+list of provinces); an agent sets up farmers only there, or anywhere in their country with none assigned. The
+account records who manages it (`User.managed_by`) until the
 farmer signs in with their own phone number, which hands it over. A managed account may have no phone or email
 yet.
 
 | Endpoint | What it does |
 | --- | --- |
-| `GET assisted-farmers/` | The farmers this person set up and still manages, and `photo_uploads` (whether form photos can be stored here). 403 for anyone else. |
+| `GET assisted-farmers/` | The farmers this person set up and still manages, `photo_uploads` (whether form photos can be stored here) and `areas` (a field agent's regions; empty for anywhere). 403 for anyone else. |
 | `POST assisted-farmers/consent-code/` | `{phone_number}`: texts the farmer a code to read out (`debug_code` only with DEBUG). |
-| `POST assisted-farmers/` | `{display_name, phone_number?, personal, farm, cooperative_id?, consent_method, consent_code? / signed_paper_form?}`: sets up the account, private details, farm and agreement in one go (the same rules as signing up). A manager's farmers join their cooperative, confirmed; a field agent picks one or none. |
+| `POST assisted-farmers/` | `{display_name, phone_number?, personal, farm, cooperative_id?, consent_method, consent_code? / signed_paper_form?, request_key?}`: sets up the account, private details, farm and agreement in one go (the same rules as signing up). `request_key` is a UUID the app makes once per form: the same form sent again (a double tap, a retry) returns the account it already set up instead of another. A manager's farmers join their cooperative, confirmed; a field agent picks one or none. |
 | `POST assisted-farmers/<id>/phone/` | Adds a phone number to a managed account without one. |
 | `POST assisted-farmers/<id>/consent-form/` | Multipart `form_photo`: a photo (or PDF, up to 5 MB) of the signed paper form. Only where `CONSENT_PHOTO_UPLOADS` is on: locally (saved under `apps/api/media/`, never served publicly; staff open it in `/admin`), off on deployed servers until file storage is chosen. |
 

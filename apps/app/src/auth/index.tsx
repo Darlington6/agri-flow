@@ -34,6 +34,10 @@ interface Auth {
   /** Texts a code to add a number; it's only added once confirmed. */
   requestPhoneAdd: (phoneNumber: string) => Promise<{ debugCode?: string }>
   confirmPhoneAdd: (phoneNumber: string, code: string) => Promise<void>
+  /** Emails a link that adds the address; `debugLink` only from a local API. */
+  requestEmailAdd: (email: string) => Promise<{ debugLink?: string }>
+  /** Fetches the account again (e.g. after adding a role). */
+  reload: () => Promise<void>
   /** Tries again after `unreachable`. */
   retry: () => Promise<void>
   signOut: () => Promise<void>
@@ -147,6 +151,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async confirmPhoneAdd(phoneNumber, code) {
         show(await api.confirmPhoneAdd(phoneNumber, code))
+      },
+      async requestEmailAdd(email) {
+        const { debug_link } = await api.requestEmailAdd(email)
+        logForDev(`Link to add ${email}`, debug_link)
+        return { debugLink: debug_link }
+      },
+      async reload() {
+        show(await api.getMe())
       },
       async retry() {
         setStatus('loading')

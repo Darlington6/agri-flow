@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, Printer } from 'lucide-react'
 import { Button, Card, inputClass, ProgressBar } from '@/components/ui'
 import { PhoneInput } from '@/components/ui/PhoneInput'
@@ -17,7 +17,9 @@ import {
 import { printConsentForm } from '@/lib/consentForm'
 import { isoDate } from '@/lib/harvests'
 import { isMinor } from '@/lib/onboarding'
+import { inAreas } from '@/lib/areas'
 import { formatPhone } from '@/lib/phone'
+import { newRequestKey } from '@/lib/requestKey'
 
 /**
  * Where the flow reads from and saves to: the API for real accounts, or
@@ -31,6 +33,8 @@ export interface AssistedDriver {
   ownCooperative: string | null
   /** Whether a photo of the signed form can be stored here. */
   photoUploads: boolean
+  /** A field agent's regions, where they set farmers up; empty: anywhere in the country. */
+  areas?: string[]
   termsVersion: string
   loadOptions: (country: string) => Promise<SetupOptions>
   /** debugCode: a local API's; demoCode: the demo's (no text is sent). */
@@ -59,6 +63,11 @@ const EMPTY_ABOUT: About = {
   guardianRelationship: '',
 }
 
+/** "A", "A and B", "A, B and C". */
+function listOf(items: string[]) {
+  return items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0]
+}
+
 function message(err: unknown) {
   return err instanceof ApiError ? err.message : 'Something went wrong. Try again.'
 }
@@ -78,11 +87,13 @@ export function AssistedSignUp({ driver, onDone }: { driver: AssistedDriver; onD
   const [options, setOptions] = useState<SetupOptions | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [created, setCreated] = useState<AssistedFarmer | null>(null)
+  // Sending this form again returns the account it already set up.
+  const [requestKey] = useState(newRequestKey)
 
   useEffect(() => {
     driver
       .loadOptions(driver.country)
-      .then(setOptions)
+      .then((loaded) => setOptions(inAreas(loaded, driver.areas ?? [])))
       .catch((err) => setLoadError(message(err)))
   }, [driver])
 
@@ -108,6 +119,7 @@ export function AssistedSignUp({ driver, onDone }: { driver: AssistedDriver; onD
       farm: farmDetails,
       cooperative_id: driver.ownCooperative ? null : (cooperative_id ?? null),
       ...consent,
+      request_key: requestKey,
     }
   }
 
@@ -166,19 +178,24 @@ export function AssistedSignUp({ driver, onDone }: { driver: AssistedDriver; onD
             ) : !options ? (
               <p className="text-sm text-ink-600">Loading…</p>
             ) : (
-              <RoleDetailsForm
-                role="farmer"
-                options={options}
-                initial={farm ?? undefined}
-                fixedCooperative={driver.ownCooperative ?? undefined}
-                submitLabel="Continue"
-                busyLabel="Continue"
-                secondary={<BackButton onClick={back} />}
-                onSubmit={async (details) => {
-                  setFarm(details)
-                  setStep('agreement')
-                }}
-              />
+              <>
+                {driver.areas?.length ? (
+                  <p className="mb-4 text-sm text-ink-600">You set up farmers in {listOf(driver.areas)}.</p>
+                ) : null}
+                <RoleDetailsForm
+                  role="farmer"
+                  options={options}
+                  initial={farm ?? undefined}
+                  fixedCooperative={driver.ownCooperative ?? undefined}
+                  submitLabel="Continue"
+                  busyLabel="Continue"
+                  secondary={<BackButton onClick={back} />}
+                  onSubmit={async (details) => {
+                    setFarm(details)
+                    setStep('agreement')
+                  }}
+                />
+              </>
             ))}
 
           {step === 'agreement' && (
@@ -268,7 +285,12 @@ function Agreement({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Set at once, unlike busy, so a quick second click is ignored.
+  const inFlight = useRef(false)
+
   async function run(action: () => Promise<void>) {
+    if (inFlight.current) return
+    inFlight.current = true
     setBusy(true)
     setError(null)
     try {
@@ -280,6 +302,7 @@ function Agreement({
           : message(err),
       )
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }

@@ -66,6 +66,12 @@ device; the API says where they got to. Staff skip the role step; someone alread
 Back (top left, and Android's back button) steps back through it. It needs a connection, and says so when
 there isn't one.
 
+**Your account.** From home, as on the web (`src/screens/account`): how they sign in, adding the phone (a texted
+code) or email (a link, opened on any device) they don't have yet; the name others see, country and language;
+their roles with details to edit, and adding another role (the setup's role step); and light, dark or the
+device's setting, kept on this device (`src/theme/preference.tsx`, which also tells iOS and Android, so the
+keyboard and Android's bottom bar match).
+
 **Harvests.** Farmers record harvests (crop, quantity in kg, tonnes, bags or crates, grade, date, note) and see
 totals by crop and grade for a period they choose; a cooperative's manager sees its confirmed members' totals
 and records for members without a phone (`src/screens/harvests`, rules in `src/production/harvests.ts`, a copy

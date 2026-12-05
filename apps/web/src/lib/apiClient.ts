@@ -491,10 +491,15 @@ export interface NewAssistedFarmer {
   consent_method: ConsentMethod
   consent_code?: string
   signed_paper_form?: boolean
+  /** One per form, so sending it twice sets up one account. */
+  request_key?: string
 }
 
 export function getAssistedFarmers() {
-  return request<{ photo_uploads: boolean; farmers: AssistedFarmer[] }>('/api/v1/network/assisted-farmers/')
+  // areas: a field agent's regions; empty for anywhere in their country.
+  return request<{ photo_uploads: boolean; areas: string[]; farmers: AssistedFarmer[] }>(
+    '/api/v1/network/assisted-farmers/',
+  )
 }
 
 export function requestConsentCode(phoneNumber: string) {

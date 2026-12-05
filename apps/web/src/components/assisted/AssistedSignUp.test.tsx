@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { SetupOptions } from '@/lib/apiClient'
+import { inAreas } from '@/lib/areas'
 import { AssistedSignUp, type AssistedDriver } from './AssistedSignUp'
 
 const OPTIONS: SetupOptions = {
@@ -90,6 +91,41 @@ describe('AssistedSignUp', () => {
     expect(driver.uploadForm).toHaveBeenCalledWith(9, photo)
   })
 
+  it('sets up one account however often the form is sent', async () => {
+    // The photo fails the first time, so they try again: the same form, the same key.
+    const uploadForm = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined)
+    const base = fakeDriver()
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const setUp = vi.fn(async (farmer: Parameters<AssistedDriver['setUp']>[0]) => {
+      await held
+      return base.setUp(farmer)
+    })
+    const driver = fakeDriver({ uploadForm, setUp })
+    render(<AssistedSignUp driver={driver} onDone={() => {}} />)
+    await aboutAndFarm()
+    await userEvent.click(screen.getByRole('button', { name: 'Continue without a phone' }))
+    await farm()
+    const photo = new File(['jpeg'], 'form.jpg', { type: 'image/jpeg' })
+    await userEvent.upload(screen.getByLabelText(/Photo of the signed form/), photo)
+    await userEvent.click(screen.getByLabelText(/They signed the form/))
+
+    // Sent again (Enter pressed twice) while the first is on its way: ignored.
+    const form = screen.getByRole('button', { name: 'Set up their account' }).closest('form')!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    release()
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument()
+    expect(driver.setUp).toHaveBeenCalledTimes(1)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Set up their account' }))
+    expect(await screen.findByRole('heading', { name: 'Account set up' })).toBeInTheDocument()
+    const keys = vi.mocked(driver.setUp).mock.calls.map(([farmer]) => farmer.request_key)
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
+    expect(keys[1]).toBe(keys[0])
+  })
+
   it('or by a code texted to their phone, which they read out', async () => {
     const driver = fakeDriver({ ownCooperative: null })
     render(<AssistedSignUp driver={driver} onDone={() => {}} />)
@@ -115,5 +151,33 @@ describe('AssistedSignUp', () => {
       expect.objectContaining({ consent_method: 'sms_code', consent_code: '123456', cooperative_id: 4 }),
     )
     expect(driver.uploadForm).not.toHaveBeenCalled()
+  })
+
+  it('offers a field agent only their regions', async () => {
+    const twoRegions = {
+      ...OPTIONS,
+      regions: [...OPTIONS.regions!, { name: 'Western Province', districts: ['Rubavu'] }],
+    }
+    const driver = fakeDriver({
+      ownCooperative: null,
+      areas: ['Western Province'],
+      loadOptions: vi.fn(async () => twoRegions),
+    })
+    render(<AssistedSignUp driver={driver} onDone={() => {}} />)
+    await aboutAndFarm()
+    await userEvent.click(screen.getByRole('button', { name: 'Continue without a phone' }))
+
+    expect(await screen.findByText('You set up farmers in Western Province.')).toBeInTheDocument()
+    const provinces = screen.getByLabelText('Province')
+    expect([...provinces.querySelectorAll('option')].map((o) => o.textContent)).not.toContain('Northern Province')
+    expect([...provinces.querySelectorAll('option')].map((o) => o.textContent)).toContain('Western Province')
+  })
+})
+
+describe('inAreas', () => {
+  it('keeps every region when none are assigned, or the country has no list', () => {
+    expect(inAreas(OPTIONS, [])).toBe(OPTIONS)
+    const typed = { ...OPTIONS, regions: null }
+    expect(inAreas(typed, ['Western Province'])).toBe(typed)
   })
 })
