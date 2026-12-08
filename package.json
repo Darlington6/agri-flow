@@ -17,7 +17,7 @@
     "check": "bash scripts/check.sh"
   },
   "devDependencies": {
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "prettier-plugin-astro": "^1.1.2",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "turbo": "^2.11.13"
