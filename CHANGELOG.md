@@ -7,6 +7,14 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Security
 
+- `plist` is held at 5.0.1 or later (GHSA-rwwr-mcmf-whxp, high: uncontrolled recursion in its binary parser). It
+  comes in through Expo's iOS config tooling (`xcode` → `simple-plist`), at build time only; 5.x is ESM-only,
+  which Node 24's `require` loads, and `simple-plist` reads and writes `Info.plist` files the same.
+- `parse5` is held at 8.1.1 or later (high: denial of service), in the Expo app's test tooling only (`jsdom` 26
+  under `jest-environment-jsdom`).
+- The web app's Docker image (local `docker compose` only; the deployed web app is on Vercel) runs on
+  `nginx:1.31-alpine` (Alpine 3.24) instead of `nginx:1.27-alpine`, whose Alpine 3.21 is out of support. Snyk
+  counted 161 known issues in the old image (4 critical) and 7 in the new one (none critical).
 - `glob` is held at 14.0.6 or later (GHSA-c6wh-w8c3-cv3g, moderate) and `minimatch` at 11.0.10 or later (low).
   The old `glob` 7 came in through Jest's coverage tooling in the Expo app, so `test-exclude` is held at 7.
 - `cross-spawn` is held at 7.1.2 or later across the repo (GHSA-ghv9-86vm-4v8m, critical: command injection on
