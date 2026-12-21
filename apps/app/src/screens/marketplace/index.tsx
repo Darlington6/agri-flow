@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native'
 
 import { useAuth } from '@/auth'
 import * as api from '@/auth/api'
@@ -11,7 +11,7 @@ import { ChoiceField } from '@/components/choice-field'
 import { Message } from '@/components/message'
 import { Screen } from '@/components/screen'
 import { Text } from '@/components/text'
-import { TextField } from '@/components/text-field'
+import { inputStyle } from '@/components/text-field'
 import { useI18n } from '@/i18n'
 import { CATEGORIES, columnsFor, NO_FILTERS, queryFor } from '@/market/listings'
 import type { Listing, ListingCategory, ListingFilters, SortKey } from '@/market/types'
@@ -37,6 +37,7 @@ export function Marketplace() {
   const [listings, setListings] = useState<Listing[] | null>(null)
   const [counts, setCounts] = useState<Partial<Record<ListingCategory | 'all', number>>>({})
   const [canSell, setCanSell] = useState(false)
+  const [showFilters, setShowFilters] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [crops, setCrops] = useState<Option[]>([])
   const [regions, setRegions] = useState<string[]>([])
@@ -84,25 +85,59 @@ export function Marketplace() {
   const cardWidth = Math.floor((gridWidth - space.md * (columns - 1)) / columns)
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'))
   const tabs: (ListingCategory | 'all')[] = ['all', ...CATEGORIES]
+  // Shown on the Filters button, so folded-away filters aren't forgotten.
+  const activeFilters = [
+    filters.crop,
+    filters.region,
+    filters.sort !== NO_FILTERS.sort,
+    filters.includeSold,
+    filters.mine,
+  ].filter(Boolean).length
 
-  return (
-    <Screen wide header={<BackLink label={t('common.back')} onPress={back} />}>
-      <View style={styles.titleRow}>
-        <View style={styles.flex}>
-          <Text variant="title">{t('market.title')}</Text>
-          <Text color="muted">{t('market.subtitle')}</Text>
-        </View>
-        {canSell ? <Button label={t('market.new')} onPress={() => router.push('/marketplace/new')} /> : null}
+  const header = (
+    <View style={[styles.bar, { borderBottomColor: palette.border }]}>
+      <BackLink label={t('common.back')} onPress={back} />
+      <View style={styles.searchRow}>
+        <TextInput
+          accessibilityLabel={t('market.searchLabel')}
+          placeholder={t('market.search')}
+          placeholderTextColor={palette.muted}
+          value={search}
+          onChangeText={setSearch}
+          returnKeyType="search"
+          autoCorrect={false}
+          maxFontSizeMultiplier={2}
+          style={[
+            inputStyle,
+            styles.search,
+            { color: palette.text, backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
+        />
+        <Pressable
+          role="button"
+          aria-expanded={showFilters}
+          accessibilityLabel={activeFilters ? t('market.filtersOn', { count: activeFilters }) : t('market.filters')}
+          onPress={() => setShowFilters((v) => !v)}
+          style={({ pressed }) => [
+            styles.filtersButton,
+            {
+              borderColor: showFilters ? palette.link : palette.border,
+              backgroundColor: pressed ? palette.canvas : palette.surface,
+            },
+          ]}
+        >
+          <Text variant="label" style={{ color: showFilters ? palette.link : palette.text }}>
+            {t('market.filters')}
+          </Text>
+          {activeFilters ? (
+            <View aria-hidden style={[styles.badge, { backgroundColor: palette.action }]}>
+              <Text variant="caption" color="onAction">
+                {String(activeFilters)}
+              </Text>
+            </View>
+          ) : null}
+        </Pressable>
       </View>
-
-      <TextField
-        label={t('market.searchLabel')}
-        placeholder={t('market.search')}
-        value={search}
-        onChangeText={setSearch}
-        returnKeyType="search"
-        autoCorrect={false}
-      />
 
       {/* Scrolls sideways on a phone instead of wrapping into a tall block. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
@@ -132,53 +167,76 @@ export function Marketplace() {
           )
         })}
       </ScrollView>
+
+      {showFilters ? (
+        <View style={styles.panel}>
+          <View style={styles.filters}>
+            <View style={styles.filter}>
+              <ChoiceField
+                label={t('market.filter.crop')}
+                searchLabel={t('common.searchCrops')}
+                choices={[{ value: '', label: t('market.filter.allCrops') }, ...crops]}
+                value={filters.crop}
+                onChange={(crop) => set('crop', crop)}
+              />
+            </View>
+            {regions.length ? (
+              <View style={styles.filter}>
+                <ChoiceField
+                  label={t('market.filter.region')}
+                  choices={[
+                    { value: '', label: t('market.filter.allRegions') },
+                    ...regions.map((r) => ({ value: r, label: r })),
+                  ]}
+                  value={filters.region}
+                  onChange={(region) => set('region', region)}
+                />
+              </View>
+            ) : null}
+            <View style={styles.filter}>
+              <ChoiceField
+                label={t('market.filter.sort')}
+                choices={SORTS.map((s) => ({ value: s, label: t(`market.sort.${s}`) }))}
+                value={filters.sort}
+                onChange={(sort) => set('sort', sort as SortKey)}
+              />
+            </View>
+          </View>
+          <View style={styles.checks}>
+            <Checkbox
+              checked={filters.includeSold}
+              onChange={(v) => set('includeSold', v)}
+              label={t('market.filter.sold')}
+            >
+              <Text>{t('market.filter.sold')}</Text>
+            </Checkbox>
+            {canSell ? (
+              <Checkbox checked={filters.mine} onChange={(v) => set('mine', v)} label={t('market.filter.mine')}>
+                <Text>{t('market.filter.mine')}</Text>
+              </Checkbox>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+    </View>
+  )
+
+  // Search, categories and filters sit in the header, so they stay at the
+  // top while the list scrolls; the filters fold away to keep it short.
+  return (
+    <Screen wide header={header}>
+      <View style={styles.titleRow}>
+        <View style={styles.flex}>
+          <Text variant="title">{t('market.title')}</Text>
+          <Text color="muted">{t('market.subtitle')}</Text>
+        </View>
+        {canSell ? <Button label={t('market.new')} onPress={() => router.push('/marketplace/new')} /> : null}
+      </View>
       {filters.category !== 'all' ? (
         <Text variant="caption" color="muted">
           {t(`market.blurb.${filters.category}`)}
         </Text>
       ) : null}
-
-      <View style={styles.filters}>
-        <View style={styles.filter}>
-          <ChoiceField
-            label={t('market.filter.crop')}
-            choices={[{ value: '', label: t('market.filter.allCrops') }, ...crops]}
-            value={filters.crop}
-            onChange={(crop) => set('crop', crop)}
-          />
-        </View>
-        {regions.length ? (
-          <View style={styles.filter}>
-            <ChoiceField
-              label={t('market.filter.region')}
-              choices={[
-                { value: '', label: t('market.filter.allRegions') },
-                ...regions.map((r) => ({ value: r, label: r })),
-              ]}
-              value={filters.region}
-              onChange={(region) => set('region', region)}
-            />
-          </View>
-        ) : null}
-        <View style={styles.filter}>
-          <ChoiceField
-            label={t('market.filter.sort')}
-            choices={SORTS.map((s) => ({ value: s, label: t(`market.sort.${s}`) }))}
-            value={filters.sort}
-            onChange={(sort) => set('sort', sort as SortKey)}
-          />
-        </View>
-      </View>
-      <View style={styles.checks}>
-        <Checkbox checked={filters.includeSold} onChange={(v) => set('includeSold', v)} label={t('market.filter.sold')}>
-          <Text>{t('market.filter.sold')}</Text>
-        </Checkbox>
-        {canSell ? (
-          <Checkbox checked={filters.mine} onChange={(v) => set('mine', v)} label={t('market.filter.mine')}>
-            <Text>{t('market.filter.mine')}</Text>
-          </Checkbox>
-        ) : null}
-      </View>
 
       {error ? <Message tone="risk">{error}</Message> : null}
       {!listings && !error ? <Text color="muted">{t('common.loading')}</Text> : null}
@@ -217,6 +275,20 @@ export function Marketplace() {
 }
 
 const styles = StyleSheet.create({
+  bar: { gap: space.sm, paddingBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  searchRow: { flexDirection: 'row', gap: space.sm },
+  search: { flex: 1 },
+  filtersButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 48,
+    paddingHorizontal: space.md,
+    borderWidth: 1,
+    borderRadius: radius.md,
+  },
+  badge: { minWidth: 20, paddingHorizontal: 6, borderRadius: radius.pill, alignItems: 'center' },
+  panel: { gap: space.sm },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: space.md },
   flex: { flex: 1, minWidth: 240, gap: space.xs },
   tabs: { gap: space.sm, paddingVertical: 2 },
@@ -230,7 +302,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  filter: { flexGrow: 1, flexBasis: 200 },
+  filter: { flexGrow: 1, flexBasis: 140 },
   checks: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   empty: {

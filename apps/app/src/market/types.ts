@@ -45,6 +45,10 @@ export interface Listing {
   is_mine: boolean
   interest_count: number
   my_interest: ListingInterest | null
+  /** On one listing's page: the viewer's open order on it. */
+  my_order?: number | null
+  /** On one listing's page, for its seller: how many orders are open. */
+  open_orders?: number | null
   created_at: string
   updated_at: string
 }
@@ -77,4 +81,60 @@ export interface ListingFilters {
   sort: SortKey
   includeSold: boolean
   mine: boolean
+}
+
+// Orders (/api/v1/market/orders/): a buyer's order for (some of) a listing.
+export type OrderStatus = 'placed' | 'countered' | 'accepted' | 'completed' | 'declined' | 'cancelled'
+export type OrderSide = 'buyer' | 'seller'
+export type OrderHandover = 'collect' | 'deliver'
+export type OrderPayment = 'cash' | 'mobile-money'
+export type OrderAction = 'accept' | 'counter' | 'decline' | 'cancel' | 'hand-over' | 'paid' | 'message'
+
+export interface OrderEvent {
+  id: number
+  by: OrderSide
+  kind:
+    'placed' | 'countered' | 'accepted' | 'declined' | 'cancelled' | 'handed-over' | 'paid' | 'completed' | 'message'
+  text: string
+  name: string
+  created_at: string
+}
+
+export interface Order {
+  id: number
+  /** Null once the listing is taken down; the order keeps its own copy. */
+  listing: number | null
+  listing_title: string
+  unit: ListingUnit
+  currency: string
+  for_hire: boolean
+  seller_name: string
+  buyer_name: string
+  quantity: string
+  price_per_unit: string
+  days: number | null
+  total: string
+  counter: { quantity: string; price_per_unit: string; total: string } | null
+  handover: OrderHandover
+  handover_on: string | null
+  handed_over: boolean
+  paid: { method: OrderPayment; on: string } | null
+  status: OrderStatus
+  /** The viewer's side (null for staff). */
+  side: OrderSide | null
+  /** Whose move it is, if anyone's. */
+  turn: OrderSide | null
+  events: OrderEvent[]
+  created_at: string
+  updated_at: string
+}
+
+export interface OrderInput {
+  listing: number
+  quantity: string
+  price_per_unit?: string
+  days?: number
+  handover: OrderHandover
+  handover_on?: string | null
+  note?: string
 }

@@ -4,7 +4,8 @@ from rest_framework import serializers
 
 from apps.network import options
 
-from .models import Category, Listing, ListingInterest, ListingMedia, Unit
+from . import orders
+from .models import Category, Listing, ListingInterest, ListingMedia, Order, OrderEvent, Unit
 from .services import seller_name
 
 # Which units make sense for each kind of listing (as the apps offer them).
@@ -43,6 +44,10 @@ class ListingSerializer(serializers.ModelSerializer):
     is_mine = serializers.SerializerMethodField()
     interest_count = serializers.SerializerMethodField()
     my_interest = serializers.SerializerMethodField()
+    # On one listing's page only (not the list): the viewer's open order on
+    # it, or for its seller how many orders are open.
+    my_order = serializers.SerializerMethodField()
+    open_orders = serializers.SerializerMethodField()
 
     class Meta:
         model = Listing
@@ -71,6 +76,8 @@ class ListingSerializer(serializers.ModelSerializer):
             "is_mine",
             "interest_count",
             "my_interest",
+            "my_order",
+            "open_orders",
             "created_at",
             "updated_at",
         ]
@@ -100,6 +107,22 @@ class ListingSerializer(serializers.ModelSerializer):
             return None
         mine = listing.interests.filter(user=viewer).first()
         return InterestSerializer(mine).data if mine else None
+
+    def get_my_order(self, listing) -> int | None:
+        viewer = self._viewer()
+        if not (viewer and self.context.get("detail")):
+            return None
+        return (
+            listing.orders.filter(buyer=viewer, status__in=Order.OPEN)
+            .values_list("id", flat=True)
+            .first()
+        )
+
+    def get_open_orders(self, listing) -> int | None:
+        viewer = self._viewer()
+        if not (viewer and self.context.get("detail") and listing.seller_id == viewer.pk):
+            return None
+        return listing.orders.filter(status__in=Order.OPEN).count()
 
     def validate_title(self, value):
         value = " ".join(value.split())
@@ -171,3 +194,103 @@ class InterestSerializer(serializers.ModelSerializer):
 
     def validate_message(self, value):
         return value.strip()
+
+
+class OrderCreateSerializer(serializers.Serializer):
+    listing = serializers.IntegerField()
+    quantity = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0.01"), max_value=Decimal("1000000")
+    )
+    # An offer, for negotiable listings (others are at the listed price).
+    price_per_unit = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        max_value=Decimal("1000000000"),
+        required=False,
+    )
+    days = serializers.IntegerField(min_value=1, max_value=365, required=False)
+    handover = serializers.ChoiceField(choices=Order.Handover.choices)
+    handover_on = serializers.DateField(required=False, allow_null=True)
+    note = serializers.CharField(max_length=500, required=False, allow_blank=True)
+
+
+class OrderEventSerializer(serializers.ModelSerializer):
+    name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = OrderEvent
+        fields = ["id", "by", "kind", "text", "name", "created_at"]
+
+    def get_name(self, event) -> str:
+        order = event.order
+        return order.seller_name if event.by == OrderEvent.Side.SELLER else order.buyer_name
+
+
+class OrderSerializer(serializers.ModelSerializer):
+    """An order as its buyer or seller sees it: `side` is the viewer's, and
+    `turn` whose move it is."""
+
+    listing = serializers.SerializerMethodField()
+    side = serializers.SerializerMethodField()
+    turn = serializers.SerializerMethodField()
+    total = serializers.SerializerMethodField()
+    counter = serializers.SerializerMethodField()
+    paid = serializers.SerializerMethodField()
+    events = OrderEventSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Order
+        fields = [
+            "id",
+            "listing",
+            "listing_title",
+            "unit",
+            "currency",
+            "for_hire",
+            "seller_name",
+            "buyer_name",
+            "quantity",
+            "price_per_unit",
+            "days",
+            "total",
+            "counter",
+            "handover",
+            "handover_on",
+            "handed_over",
+            "paid",
+            "status",
+            "side",
+            "turn",
+            "events",
+            "created_at",
+            "updated_at",
+        ]
+
+    def get_listing(self, order) -> int | None:
+        return order.listing_id
+
+    def get_side(self, order) -> str | None:
+        request = self.context.get("request")
+        return orders.side_of(order, request.user) if request else None
+
+    def get_turn(self, order) -> str | None:
+        return orders.turn_of(order)
+
+    def get_total(self, order) -> str:
+        return str(orders.total_of(order))
+
+    def get_counter(self, order) -> dict | None:
+        if order.counter_quantity is None:
+            return None
+        terms = {
+            "quantity": str(order.counter_quantity),
+            "price_per_unit": str(order.counter_price),
+        }
+        total = order.counter_quantity * order.counter_price * (order.days or 1)
+        return {**terms, "total": str(total.quantize(Decimal("0.01")))}
+
+    def get_paid(self, order) -> dict | None:
+        if not order.paid_method:
+            return None
+        return {"method": order.paid_method, "on": order.paid_on}
