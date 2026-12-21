@@ -116,3 +116,98 @@ class ListingInterest(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["listing", "user"], name="one_interest_per_person")
         ]
+
+
+class Order(models.Model):
+    """A buyer's order for (some of) a listing, as in the apps' Orders. The
+    seller accepts, counters or declines; accepting sets the quantity aside
+    on the listing. Payment happens outside AgriFlow for now (cash or mobile
+    money), and the seller marks it received."""
+
+    class Status(models.TextChoices):
+        PLACED = "placed", "New"
+        COUNTERED = "countered", "Counter-offer"
+        ACCEPTED = "accepted", "Accepted"
+        COMPLETED = "completed", "Completed"
+        DECLINED = "declined", "Declined"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class Handover(models.TextChoices):
+        COLLECT = "collect", "The buyer collects"
+        DELIVER = "deliver", "The seller delivers"
+
+    class Payment(models.TextChoices):
+        CASH = "cash", "Cash"
+        MOBILE_MONEY = "mobile-money", "Mobile money"
+
+    OPEN = (Status.PLACED, Status.COUNTERED, Status.ACCEPTED)
+
+    # Kept when the listing is taken down: the order has its own copy below.
+    listing = models.ForeignKey(
+        Listing, on_delete=models.SET_NULL, null=True, blank=True, related_name="orders"
+    )
+    listing_title = models.CharField(max_length=120)
+    unit = models.CharField(max_length=6, choices=Unit.choices)
+    currency = models.CharField(max_length=3)
+    for_hire = models.BooleanField(default=False)
+    seller = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="orders_received"
+    )
+    seller_name = models.CharField(max_length=150)
+    buyer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="orders_placed"
+    )
+    buyer_name = models.CharField(max_length=150)
+    # The terms asked for, then agreed.
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    price_per_unit = models.DecimalField(max_digits=14, decimal_places=2)
+    days = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Hired equipment")
+    # The seller's counter-offer, while countered.
+    counter_quantity = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    counter_price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    handover = models.CharField(max_length=7, choices=Handover.choices)
+    handover_on = models.DateField(null=True, blank=True)
+    handed_over = models.BooleanField(default=False)
+    paid_method = models.CharField(max_length=12, choices=Payment.choices, blank=True)
+    paid_on = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PLACED)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["buyer", "-updated_at"]),
+            models.Index(fields=["seller", "-updated_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"Order {self.pk}: {self.listing_title}"
+
+
+class OrderEvent(models.Model):
+    """A line in the order's timeline: a step, or a message."""
+
+    class Kind(models.TextChoices):
+        PLACED = "placed"
+        COUNTERED = "countered"
+        ACCEPTED = "accepted"
+        DECLINED = "declined"
+        CANCELLED = "cancelled"
+        HANDED_OVER = "handed-over"
+        PAID = "paid"
+        COMPLETED = "completed"
+        MESSAGE = "message"
+
+    class Side(models.TextChoices):
+        BUYER = "buyer"
+        SELLER = "seller"
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="events")
+    by = models.CharField(max_length=6, choices=Side.choices)
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    text = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]

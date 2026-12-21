@@ -25,4 +25,11 @@ urlpatterns = [
         views.ListingInterestView.as_view(),
         name="listing-interest",
     ),
+    path("market/orders/", views.OrderListView.as_view(), name="orders"),
+    path("market/orders/<int:order_id>/", views.OrderDetailView.as_view(), name="order"),
+    path(
+        "market/orders/<int:order_id>/actions/",
+        views.OrderActionView.as_view(),
+        name="order-actions",
+    ),
 ]

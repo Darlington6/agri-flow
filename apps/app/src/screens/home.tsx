@@ -50,6 +50,7 @@ export function Home() {
       <Text>{t('home.ready.body')}</Text>
       {/* Everyone can browse what's for sale; farmers and cooperatives sell there. */}
       <Button label={t('home.marketplace')} onPress={() => router.push('/marketplace')} />
+      <Button variant="secondary" label={t('home.orders')} onPress={() => router.push('/orders')} />
 
       {profiles?.length === 0 && <Text>{t('home.staff', { roles: user.roles.map((r) => r.name).join(', ') })}</Text>}
       {user.roles.some((r) => r.slug === 'field_agent') ? (

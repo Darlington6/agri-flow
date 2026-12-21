@@ -62,5 +62,7 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '45deg' }],
     marginTop: -2,
   },
-  label: { flex: 1 },
+  // Grows to fill a full-width row, but keeps its text's width in a
+  // wrapping row of tick boxes (flex: 1 would squash it to nothing there).
+  label: { flexGrow: 1, flexShrink: 1 },
 })

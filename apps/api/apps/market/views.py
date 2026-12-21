@@ -1,12 +1,19 @@
+from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import services
-from .models import Listing, ListingInterest
-from .serializers import InterestSerializer, ListingSerializer
+from . import orders, services
+from .models import Listing, ListingInterest, Order
+from .serializers import (
+    InterestSerializer,
+    ListingSerializer,
+    OrderCreateSerializer,
+    OrderSerializer,
+)
 
 MAX_RESULTS = 200
 
@@ -77,7 +84,7 @@ class ListingDetailView(APIView):
 
     def get(self, request, listing_id: int):
         listing = _listing(request, listing_id)
-        context = {"request": request, "country": request.user.country}
+        context = {"request": request, "country": request.user.country, "detail": True}
         return Response(ListingSerializer(listing, context=context).data)
 
     def patch(self, request, listing_id: int):
@@ -94,6 +101,7 @@ class ListingDetailView(APIView):
         listing = _listing(request, listing_id)
         if not services.can_change(request.user, listing):
             return _forbidden("Only its seller can delete this listing.")
+        orders.listing_taken_down(listing)
         for media in listing.media.all():
             media.file.delete(save=False)
         listing.delete()
@@ -169,4 +177,72 @@ class ListingInterestView(APIView):
         return Response(
             InterestSerializer(interest).data,
             status=status.HTTP_200_OK if current else status.HTTP_201_CREATED,
+        )
+
+
+def _orders():
+    return Order.objects.select_related("listing").prefetch_related("events__order")
+
+
+class OrderListView(APIView):
+    """GET: the viewer's orders (?side=buying|selling; both by default), the
+    ones waiting on them first. POST: orders from a listing."""
+
+    def get(self, request):
+        side = request.query_params.get("side")
+        mine = _orders()
+        if side == "buying":
+            mine = mine.filter(buyer=request.user)
+        elif side == "selling":
+            mine = mine.filter(seller=request.user)
+        else:
+            mine = mine.filter(Q(buyer=request.user) | Q(seller=request.user))
+        rows = list(mine.order_by("-updated_at")[:MAX_RESULTS])
+        user = request.user
+        rows.sort(key=lambda o: orders.turn_of(o) != orders.side_of(o, user))
+        return Response(
+            {
+                "can_sell": _can_sell(user),
+                "orders": OrderSerializer(rows, many=True, context={"request": request}).data,
+            }
+        )
+
+    def post(self, request):
+        form = OrderCreateSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        listing = _listing(request, form.validated_data["listing"])
+        order = orders.place(request.user, listing, form.validated_data)
+        return Response(
+            OrderSerializer(_orders().get(pk=order.pk), context={"request": request}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+def _order(request, order_id: int) -> Order:
+    """An order the viewer is on (staff see any)."""
+    order = get_object_or_404(_orders(), pk=order_id)
+    if orders.side_of(order, request.user) is None and not services.is_staff(request.user):
+        raise Http404
+    return order
+
+
+class OrderDetailView(APIView):
+    def get(self, request, order_id: int):
+        return Response(
+            OrderSerializer(_order(request, order_id), context={"request": request}).data
+        )
+
+
+class OrderActionView(APIView):
+    """POST {action: accept|counter|decline|cancel|hand-over|paid|message,
+    quantity?, price_per_unit?, method?, text?}: one step on the order."""
+
+    def post(self, request, order_id: int):
+        order = _order(request, order_id)
+        try:
+            orders.act(order, request.user, request.data.get("action", ""), request.data)
+        except PermissionError as exc:
+            return _forbidden(str(exc))
+        return Response(
+            OrderSerializer(_orders().get(pk=order.pk), context={"request": request}).data
         )

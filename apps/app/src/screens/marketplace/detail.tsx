@@ -6,12 +6,15 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import * as api from '@/auth/api'
 import { BackLink } from '@/components/back-link'
 import { Button } from '@/components/button'
+import { Checkbox } from '@/components/checkbox'
+import { DateField } from '@/components/date-field'
 import { Message } from '@/components/message'
 import { Screen } from '@/components/screen'
 import { Text } from '@/components/text'
 import { TextField } from '@/components/text-field'
 import { useI18n } from '@/i18n'
-import type { Listing, ListingInterest, ListingMedia, ListingStatus } from '@/market/types'
+import { formatMoney } from '@/market/listings'
+import type { Listing, ListingInterest, ListingMedia, ListingStatus, OrderHandover } from '@/market/types'
 import { radius, space, usePalette } from '@/theme'
 
 import { messageFor } from '../harvests/parts'
@@ -95,7 +98,7 @@ function Body({ listing, onChange }: { listing: Listing; onChange: (listing: Lis
         ) : listing.status === 'sold' ? (
           <Text color="muted">{t('market.detail.sold')}</Text>
         ) : (
-          <InterestForm listing={listing} onChange={onChange} />
+          <BuyPanel listing={listing} onChange={onChange} />
         )}
       </View>
     </View>
@@ -183,7 +186,21 @@ function SellerControls({ listing, onChange }: { listing: Listing; onChange: (li
             ? t('market.mine.body.one')
             : t('market.mine.body.many', { count: listing.interest_count })}
         </Text>
-        <Button label={t('market.mine.edit')} onPress={() => router.push(`/marketplace/${listing.id}/edit`)} />
+        {listing.open_orders ? (
+          <>
+            <Text variant="small">
+              {listing.open_orders === 1
+                ? t('orders.mine.open.one')
+                : t('orders.mine.open.many', { count: listing.open_orders })}
+            </Text>
+            <Button label={t('orders.mine.see')} onPress={() => router.push('/orders?side=selling')} />
+          </>
+        ) : null}
+        <Button
+          variant={listing.open_orders ? 'secondary' : 'primary'}
+          label={t('market.mine.edit')}
+          onPress={() => router.push(`/marketplace/${listing.id}/edit`)}
+        />
         {next.map((status) => (
           <Button
             key={status}
@@ -240,6 +257,134 @@ function SellerControls({ listing, onChange }: { listing: Listing; onChange: (li
         ))}
       </Card>
     </>
+  )
+}
+
+/** What a buyer sees: their open order, or the form to place one (or just ask). */
+function BuyPanel({ listing, onChange }: { listing: Listing; onChange: (listing: Listing) => void }) {
+  const { t } = useI18n()
+  const [asking, setAsking] = useState(false)
+  if (listing.my_order) {
+    return (
+      <Card>
+        <Text variant="small">{t('orders.form.have')}</Text>
+        <Button label={t('orders.form.see')} onPress={() => router.push(`/orders/${listing.my_order}`)} />
+      </Card>
+    )
+  }
+  if (listing.status === 'reserved') {
+    return (
+      <>
+        <Text variant="small" color="muted">
+          {t('orders.form.reserved')}
+        </Text>
+        <InterestForm listing={listing} onChange={onChange} />
+      </>
+    )
+  }
+  return (
+    <>
+      <OrderForm listing={listing} />
+      {asking || listing.my_interest ? (
+        <InterestForm listing={listing} onChange={onChange} />
+      ) : (
+        <Button variant="secondary" label={t('orders.form.question')} onPress={() => setAsking(true)} />
+      )}
+    </>
+  )
+}
+
+function OrderForm({ listing }: { listing: Listing }) {
+  const { t } = useI18n()
+  const [quantity, setQuantity] = useState('')
+  const [days, setDays] = useState('1')
+  const [price, setPrice] = useState(String(Number(listing.price_per_unit)))
+  const [handover, setHandover] = useState<OrderHandover>('collect')
+  const [handoverOn, setHandoverOn] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const number = (value: string) => Number(value.replace(',', '.'))
+  const unit = listing.for_hire ? 'piece' : listing.unit
+  const max = amountText(listing, t)
+  const amount = number(quantity)
+  const tooMuch = amount > Number(listing.quantity)
+  const perUnit = listing.negotiable ? number(price) : Number(listing.price_per_unit)
+  const total = (amount || 0) * (perUnit || 0) * (listing.for_hire ? number(days) || 0 : 1)
+
+  async function place() {
+    if (!(amount > 0) || tooMuch) return
+    setBusy(true)
+    setError(null)
+    try {
+      const order = await api.placeOrder({
+        listing: listing.id,
+        quantity: String(amount),
+        ...(listing.negotiable ? { price_per_unit: String(perUnit) } : {}),
+        ...(listing.for_hire ? { days: Math.max(1, Math.round(number(days))) } : {}),
+        handover,
+        handover_on: handoverOn || null,
+        note: note.trim(),
+      })
+      router.push(`/orders/${order.id}`)
+    } catch (err) {
+      setError(messageFor(err, t, t('common.failed')))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card>
+      <Text variant="label">{t('orders.form.title')}</Text>
+      <TextField
+        label={t('orders.form.quantity', { unit: unitName(unit, false, t), max })}
+        keyboardType="decimal-pad"
+        value={quantity}
+        onChangeText={setQuantity}
+        error={tooMuch ? t('orders.form.tooMuch', { max }) : null}
+      />
+      {listing.for_hire ? (
+        <TextField label={t('orders.form.days')} keyboardType="number-pad" value={days} onChangeText={setDays} />
+      ) : null}
+      {listing.negotiable ? (
+        <TextField
+          label={t('orders.form.offer', { unit: unitName(listing.unit, true, t), currency: listing.currency })}
+          keyboardType="decimal-pad"
+          value={price}
+          onChangeText={setPrice}
+        />
+      ) : null}
+      <Text variant="label">{t('orders.form.handover')}</Text>
+      {(['collect', 'deliver'] as OrderHandover[]).map((h) => (
+        <Checkbox key={h} checked={handover === h} onChange={() => setHandover(h)} label={t(`orders.form.${h}`)}>
+          <Text variant="label">{t(`orders.form.${h}`)}</Text>
+          <Text variant="small" color="muted">
+            {t(`orders.form.${h}Hint`)}
+          </Text>
+        </Checkbox>
+      ))}
+      <DateField label={t('orders.form.when')} value={handoverOn} onChange={setHandoverOn} future />
+      <TextField
+        label={t('orders.form.note')}
+        placeholder={t('orders.form.notePlaceholder')}
+        value={note}
+        onChangeText={setNote}
+        multiline
+        maxLength={500}
+      />
+      <Text variant="label">
+        {t(listing.negotiable ? 'orders.form.offerTotal' : 'orders.form.total', {
+          total: formatMoney(Number.isFinite(total) ? total : 0, listing.currency),
+        })}
+      </Text>
+      <Text variant="caption" color="muted">
+        {t('orders.form.payNote')}
+      </Text>
+      {error ? <Message tone="risk">{error}</Message> : null}
+      <Button label={t('orders.form.place')} busy={busy} disabled={!(amount > 0) || tooMuch} onPress={place} />
+    </Card>
   )
 }
 
