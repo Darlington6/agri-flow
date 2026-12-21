@@ -108,8 +108,8 @@ export function ChoiceField({
       >
         {searchable ? (
           <TextInput
-            accessibilityLabel={searchLabel ?? t('countries.search')}
-            placeholder={searchLabel ?? t('countries.search')}
+            accessibilityLabel={searchLabel ?? t('common.search')}
+            placeholder={searchLabel ?? t('common.search')}
             placeholderTextColor={palette.muted}
             autoCorrect={false}
             value={query}

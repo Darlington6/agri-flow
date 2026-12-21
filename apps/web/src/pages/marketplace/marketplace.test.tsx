@@ -56,10 +56,29 @@ describe('the marketplace', () => {
     expect(screen.getByText('11 listings')).toBeInTheDocument()
   })
 
+  it('folds the filters away under a button that counts the ones on', async () => {
+    open('/marketplace', BUYER)
+    const toggle = screen.getByRole('button', { name: /^Filters/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('combobox', { name: 'Crop' })).toBeNull()
+
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Show sold' }))
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort' }), 'price-low')
+
+    await userEvent.click(toggle)
+    expect(screen.queryByRole('checkbox', { name: 'Show sold' })).toBeNull()
+    expect(toggle).toHaveAccessibleName('Filters, 2 on')
+  })
+
   it('lets a buyer say they’re interested, with how much and a message', async () => {
     open('/marketplace/ML-001', BUYER)
     expect(screen.getByRole('heading', { name: /Irish potatoes, grade A/ })).toBeInTheDocument()
     expect(screen.getByText('RWF 380,000 / tonne')).toBeInTheDocument()
+    // Ordering comes first; a question is one step away.
+    expect(screen.getByRole('button', { name: 'Place order' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Just a question/ }))
     await userEvent.type(screen.getByLabelText(/How much would you like/), '1')
     await userEvent.type(screen.getByLabelText(/Message to the seller/), 'I can collect on Friday.')
     await userEvent.click(screen.getByRole('button', { name: 'I’m interested' }))

@@ -122,6 +122,18 @@ describe('the marketplace', () => {
     await fireEvent.press(screen.getByRole('radio', { name: /Equipment/ }))
     expect(await screen.findByText(/Tools and machines/)).toBeOnTheScreen()
     expect(api.calls.some((c) => c.path === '/api/v1/market/listings/' && c.query === '?category=equipment')).toBe(true)
+
+    // The other filters fold away under a button that counts the ones on.
+    expect(screen.queryByRole('checkbox', { name: 'Show sold' })).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Filters' }))
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Show sold' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Filters, 1 on' }))
+    expect(screen.queryByRole('checkbox', { name: 'Show sold' })).toBeNull()
+    await waitFor(() =>
+      expect(api.calls.some((c) => c.path === '/api/v1/market/listings/' && /include_sold/.test(c.query ?? ''))).toBe(
+        true,
+      ),
+    )
   }, 30_000)
 
   it('lets a buyer say they’re interested', async () => {

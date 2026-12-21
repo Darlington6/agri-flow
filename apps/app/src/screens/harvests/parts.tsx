@@ -239,6 +239,7 @@ export function HarvestForm({
       <ChoiceField
         label={t('harvests.crop')}
         choices={crops}
+        searchLabel={t('common.searchCrops')}
         value={draft.crop}
         onChange={(crop) => set({ crop })}
         error={errors.crop}

@@ -30,6 +30,13 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Changed
 
+- The marketplace's search, categories and filters stay at the top while the list scrolls (web demo and Expo
+  app), and crop, province, sort, "Show sold" and "My listings" fold away under a Filters button that counts
+  the ones on.
+- Expo app: `expo` 58.1.4, `expo-router` 58.1.1, React Native 0.88.2 and the other SDK 58 patch releases,
+  with `@expo/metro-runtime` listed directly, so EAS builds' `expo doctor` check passes; `@expo/ui`, unused,
+  is removed (smaller builds).
+
 - Web app: the sign-in, setup and account pages show the same backdrop as the Expo app, the glowing logo from
   the top-left corner and the faint mark at the bottom-right, at the same strengths, so text over them stays
   readable, and staying put while the page scrolls (beside the photos on wide screens). The logo above their headings is gone (sign-in, demo roles, the sign-up walkthrough, setup and the
@@ -346,6 +353,8 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Fixed
 
+- Expo app: tick boxes in a row (the marketplace's "Show sold" and "My listings") showed as tall empty boxes
+  with no label; long pick lists other than countries (crops) said "Search countries".
 - Setting up a farmer's account could make two: a double tap, or trying again after a slow reply or a failed
   photo upload, sent the form twice, and the second set up the same farmer again. Each form now carries a
   one-time key, and the same form sent again returns the account it already set up (web app, Expo app and
