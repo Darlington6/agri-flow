@@ -1,6 +1,6 @@
 import type { Translate } from '@/i18n'
 import { formatMoney, plainNumber } from '@/market/listings'
-import type { Listing, ListingUnit } from '@/market/types'
+import type { Listing, ListingUnit, Order } from '@/market/types'
 
 /** "1.2 tonnes", "1 bag", "800 kg". */
 export function quantityText(quantity: string | number, unit: ListingUnit, t: Translate): string {
@@ -43,4 +43,18 @@ export function topicText(listing: Listing, t: Translate): string {
 export function dateText(iso: string): string {
   const date = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso)
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** "8 crates at RWF 16,000 / crate", "2 pieces at RWF 2,000 / day for 3 days". */
+export function termsText(
+  order: Pick<Order, 'unit' | 'currency' | 'for_hire' | 'days'>,
+  terms: { quantity: string; price_per_unit: string },
+  t: Translate,
+): string {
+  const text = t('orders.terms', {
+    quantity: quantityText(terms.quantity, order.for_hire ? 'piece' : order.unit, t),
+    price: priceText({ price_per_unit: terms.price_per_unit, unit: order.unit, currency: order.currency }, t),
+  })
+  if (!order.for_hire || !order.days) return text
+  return t(order.days === 1 ? 'orders.forDays.one' : 'orders.forDays.many', { terms: text, count: order.days })
 }

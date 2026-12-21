@@ -42,6 +42,7 @@ const HINTS: Record<NavKey, string> = {
   climate: 'Rainfall, drought and pest risk by region.',
   finance: 'Payments, from buyer deposits to farmer payouts.',
   marketplace: 'Produce, inputs, equipment and residue for sale, with photos and videos.',
+  orders: 'What you’ve ordered on the marketplace, and orders on your listings to answer.',
   delivery: 'Open delivery jobs: book the ones that fit your route.',
   executive: 'Revenue, take rate and network growth.',
   copilot: 'Ask questions about your data in plain language.',

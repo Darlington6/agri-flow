@@ -37,6 +37,8 @@ const ClimatePage = page(() => import('@/pages/ClimatePage'), 'ClimatePage')
 const FinancePage = page(() => import('@/pages/FinancePage'), 'FinancePage')
 const MarketplacePage = page(() => import('@/pages/MarketplacePage'), 'MarketplacePage')
 const ListingDetailPage = page(() => import('@/pages/marketplace/ListingDetailPage'), 'ListingDetailPage')
+const OrdersPage = page(() => import('@/pages/orders/OrdersPage'), 'OrdersPage')
+const OrderDetailPage = page(() => import('@/pages/orders/OrderDetailPage'), 'OrderDetailPage')
 const NewListingPage = page(() => import('@/pages/marketplace/ListingFormPage'), 'NewListingPage')
 const EditListingPage = page(() => import('@/pages/marketplace/ListingFormPage'), 'EditListingPage')
 const DeliveryPage = page(() => import('@/pages/DeliveryPage'), 'DeliveryPage')
@@ -85,6 +87,8 @@ function App() {
                   <Route path="/marketplace/new" element={<NewListingPage />} />
                   <Route path="/marketplace/:id" element={<ListingDetailPage />} />
                   <Route path="/marketplace/:id/edit" element={<EditListingPage />} />
+                  <Route path="/orders" element={<OrdersPage />} />
+                  <Route path="/orders/:id" element={<OrderDetailPage />} />
                   <Route path="/delivery" element={<DeliveryPage />} />
                   <Route path="/executive" element={<ExecutivePage />} />
                   <Route path="/copilot" element={<CopilotPage />} />

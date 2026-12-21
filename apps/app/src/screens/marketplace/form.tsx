@@ -284,6 +284,7 @@ export function ListingForm({ id }: { id?: number }) {
                 ? t('market.form.crop')
                 : t('market.form.cropOptional')
             }
+            searchLabel={t('common.searchCrops')}
             choices={[{ value: '', label: '—' }, ...crops]}
             value={draft.crop}
             onChange={(crop) => set({ crop })}

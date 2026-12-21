@@ -23,7 +23,16 @@ import type {
 } from '@/onboarding/types'
 
 import type { UploadFile } from '@/market/media'
-import type { Listing, ListingCategory, ListingInput, ListingInterest, ListingStatus } from '@/market/types'
+import type {
+  Listing,
+  ListingCategory,
+  ListingInput,
+  ListingInterest,
+  ListingStatus,
+  Order,
+  OrderAction,
+  OrderInput,
+} from '@/market/types'
 
 import type { AccountChanges, AuthUser, SignedIn } from './types'
 
@@ -383,4 +392,25 @@ export function sendInterest(id: number, interest: { quantity: string | null; me
 /** Everyone interested (the seller only). */
 export function getInterests(id: number) {
   return request<ListingInterest[]>(`/api/v1/market/listings/${id}/interest/`)
+}
+
+export function getOrders(side?: 'buying' | 'selling') {
+  return request<{ can_sell: boolean; orders: Order[] }>(`/api/v1/market/orders/${side ? `?side=${side}` : ''}`)
+}
+
+export function getOrder(id: number) {
+  return request<Order>(`/api/v1/market/orders/${id}/`)
+}
+
+export function placeOrder(order: OrderInput) {
+  return request<Order>('/api/v1/market/orders/', post(order))
+}
+
+/** One step on an order: accept, counter (quantity, price_per_unit), decline, cancel, hand-over, paid (method), message (text). */
+export function orderAction(
+  id: number,
+  action: OrderAction,
+  details: { quantity?: string; price_per_unit?: string; method?: string; text?: string } = {},
+) {
+  return request<Order>(`/api/v1/market/orders/${id}/actions/`, post({ action, ...details }))
 }
