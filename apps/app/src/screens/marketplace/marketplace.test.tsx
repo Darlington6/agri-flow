@@ -148,6 +148,9 @@ describe('the marketplace', () => {
     })
     await open(<ListingDetail id={4} />)
     expect(await screen.findByText('Jean')).toBeOnTheScreen()
+    // Ordering comes first; a question is one step away.
+    expect(screen.getByRole('button', { name: 'Place order' })).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: /Just a question/ }))
     await fireEvent.changeText(screen.getByLabelText(/How much would you like/), '1')
     await fireEvent.changeText(screen.getByLabelText(/Message to the seller/), 'Friday?')
     await fireEvent.press(screen.getByRole('button', { name: 'I’m interested' }))

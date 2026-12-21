@@ -85,6 +85,7 @@ function App() {
               <Stack.Screen name="account" />
               <Stack.Screen name="add-role" />
               <Stack.Screen name="marketplace" />
+              <Stack.Screen name="orders" />
             </Stack.Protected>
             <Stack.Screen name="auth/google" />
           </Stack>

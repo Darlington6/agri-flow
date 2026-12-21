@@ -145,6 +145,20 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Added
 
+- **Marketplace orders, for real**: the API's orders (`/api/v1/market/orders/`, migration `market.0002_orders`)
+  and the Expo app's Orders (iOS, Android and web), from home and from each listing, built on the demo's
+  template below. A listing's page now leads with the order form (an offer when negotiable, days for hire,
+  collect or delivery, a date, a note) or, once ordered, "See your order"; its seller sees how many orders are
+  open. Accepting takes the quantity off the listing in the same database transaction, so two buyers can't
+  be given the same crates. Taking a listing down cancels its orders not yet accepted.
+- The demo's **marketplace orders**, the template for the real ones. A buyer orders from a listing (how much,
+  an offer when the price is negotiable, days for hired equipment, collect or delivery, a date and a note) and
+  lands on the order's page (`/orders/:id`). The seller accepts, counters or declines; accepting sets that
+  quantity aside on the listing (sold out at nothing left) and cancelling an accepted order gives it back.
+  The seller then marks it handed over and paid (cash or mobile money; AgriFlow doesn't take payments yet),
+  which completes it. Each order has a timeline with messages. The new Orders page (`/orders`, for every
+  role) lists Buying and, for farmers and cooperatives, Selling, with orders waiting on you first; staff see
+  every order without changing it. "I'm interested" stays, as "Just a question?" under the order form.
 - **The Marketplace, for real**: the API's `market` app (`/api/v1/market/`, migration `market.0001_initial`)
   and the Expo app's Marketplace (iOS, Android and web), from home for everyone. Listings in the viewer's
   country with search, category tabs and counts, crop and province filters and sorting; a listing's page with
