@@ -1,14 +1,36 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, MapPin, Pencil, PlayCircle, Store, Trash2, UsersRound } from 'lucide-react'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  MapPin,
+  Pencil,
+  PlayCircle,
+  ShoppingBasket,
+  Store,
+  Trash2,
+  UsersRound,
+} from 'lucide-react'
 import { Badge, Button, buttonClasses, Card, EmptyState, Field, inputClass } from '@/components/ui'
 import { MediaFrame } from '@/components/marketplace/ListingCard'
 import { useSession } from '@/context/SessionContext'
 import { usePlatformData } from '@/context/PlatformDataContext'
 import { formatDate } from '@/lib/date'
-import { categoryOf, describePrice, describeQuantity, STATUS_TONE } from '@/lib/marketplace'
+import { categoryOf, describePrice, describeQuantity, STATUS_TONE, UNITS } from '@/lib/marketplace'
+import { formatMoneyFull } from '@/lib/format'
+import {
+  buyerOf,
+  describeTerms,
+  HANDOVERS,
+  isOpen,
+  ORDER_STATUS_LABEL,
+  ORDER_STATUS_TONE,
+  orderTotal,
+  placeOrder,
+  turnOf,
+} from '@/lib/orders'
 import { cropLabel, sellerOf } from '@/lib/marketplaceDemo'
-import type { ListingStatus, MarketplaceListing } from '@/types'
+import type { ListingStatus, MarketplaceListing, OrderHandover } from '@/types'
 
 const SELLER_KIND = { farmer: 'Farmer', cooperative: 'Cooperative', staff: 'AgriFlow' } as const
 
@@ -38,11 +60,12 @@ export function ListingDetailPage() {
 
 function Listing({ listing }: { listing: MarketplaceListing }) {
   const { session } = useSession()
-  const { interests, setListingStatus, removeListing } = usePlatformData()
+  const { interests, orders, setListingStatus, removeListing } = usePlatformData()
   const navigate = useNavigate()
   const seller = sellerOf(session)
   const own = seller !== null && (seller.id === listing.sellerId || seller.kind === 'staff')
   const theirs = interests.filter((i) => i.listingId === listing.id)
+  const listingOrders = orders.filter((o) => o.listingId === listing.id)
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -102,6 +125,7 @@ function Listing({ listing }: { listing: MarketplaceListing }) {
           <SellerControls
             listing={listing}
             interests={theirs.length}
+            orders={listingOrders.filter(isOpen).length}
             onStatus={(status) => setListingStatus(listing.id, status)}
             onDelete={() => {
               removeListing(listing.id)
@@ -111,8 +135,10 @@ function Listing({ listing }: { listing: MarketplaceListing }) {
         ) : listing.status === 'Sold' ? (
           <p className="text-sm text-ink-600">This has been sold.</p>
         ) : (
-          <InterestForm listing={listing} />
+          <BuyPanel listing={listing} />
         )}
+
+        {own && <ListingOrders orders={listingOrders} />}
 
         {own && (
           <Card>
@@ -192,11 +218,13 @@ function Gallery({ listing }: { listing: MarketplaceListing }) {
 function SellerControls({
   listing,
   interests,
+  orders,
   onStatus,
   onDelete,
 }: {
   listing: MarketplaceListing
   interests: number
+  orders: number
   onStatus: (status: ListingStatus) => void
   onDelete: () => void
 }) {
@@ -211,7 +239,8 @@ function SellerControls({
   return (
     <Card>
       <p className="text-sm text-ink-700">
-        Your listing. {interests === 1 ? '1 person is' : `${interests} people are`} interested so far.
+        Your listing: {orders === 1 ? '1 open order' : `${orders} open orders`}, and{' '}
+        {interests === 1 ? '1 person' : `${interests} people`} interested.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Link to={`/marketplace/${listing.id}/edit`} className={buttonClasses('primary', 'sm')}>
@@ -307,6 +336,233 @@ function InterestForm({ listing }: { listing: MarketplaceListing }) {
           />
         </Field>
         <Button type="submit">I’m interested</Button>
+      </form>
+    </Card>
+  )
+}
+
+function ListingOrders({ orders }: { orders: ReturnType<typeof usePlatformData>['orders'] }) {
+  return (
+    <Card>
+      <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-ink-900">
+        <ShoppingBasket className="h-4 w-4" aria-hidden />
+        Orders ({orders.length})
+      </h2>
+      {orders.length ? (
+        <ul className="mt-3 flex flex-col divide-y divide-ink-100">
+          {orders.map((o) => (
+            <li key={o.id} className="py-3 text-sm">
+              <Link to={`/orders/${o.id}`} className="flex flex-col gap-1 hover:underline">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-ink-900">{o.buyerName}</span>
+                  <Badge tone={ORDER_STATUS_TONE[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
+                  {turnOf(o) === 'seller' && <Badge tone="warn">Your turn</Badge>}
+                </span>
+                <span className="text-ink-700">{describeTerms(o, o.counter ?? o)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-sm text-ink-600">No orders yet. You’ll answer them here.</p>
+      )}
+    </Card>
+  )
+}
+
+/** What a buyer sees: their order on this listing, or the form to place one (or just ask a question). */
+function BuyPanel({ listing }: { listing: MarketplaceListing }) {
+  const { session } = useSession()
+  const { orders } = usePlatformData()
+  const [asking, setAsking] = useState(false)
+  const buyer = buyerOf(session)
+  const open = orders.find((o) => o.listingId === listing.id && o.buyerId === buyer?.id && isOpen(o))
+
+  if (open) {
+    return (
+      <Card>
+        <p className="flex items-center gap-2 text-sm text-ink-700">
+          <ShoppingBasket className="h-4 w-4 shrink-0" aria-hidden />
+          You have an order for this ({ORDER_STATUS_LABEL[open.status].toLowerCase()}).
+        </p>
+        <Link to={`/orders/${open.id}`} className={`${buttonClasses('primary', 'sm')} mt-3`}>
+          See your order
+        </Link>
+      </Card>
+    )
+  }
+  if (listing.status === 'Reserved') {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-ink-600">The seller has set this aside for someone. You can still ask about it.</p>
+        <InterestForm listing={listing} />
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <OrderForm listing={listing} />
+      {asking ? (
+        <InterestForm listing={listing} />
+      ) : (
+        <button type="button" className="self-start text-sm text-primary-700 underline" onClick={() => setAsking(true)}>
+          Just a question? Send the seller a message instead
+        </button>
+      )}
+    </div>
+  )
+}
+
+function OrderForm({ listing }: { listing: MarketplaceListing }) {
+  const { session } = useSession()
+  const { addOrder } = usePlatformData()
+  const navigate = useNavigate()
+  const [quantity, setQuantity] = useState('')
+  const [days, setDays] = useState('1')
+  const [price, setPrice] = useState(String(listing.pricePerUnit))
+  const [handover, setHandover] = useState<OrderHandover>('collect')
+  const [handoverOn, setHandoverOn] = useState('')
+  const [note, setNote] = useState('')
+  const [today] = useState(() => new Date().toISOString().slice(0, 10))
+  const unit = listing.forHire ? 'piece' : listing.unit
+  const unitWord = listing.forHire ? 'pieces' : UNITS.find((u) => u.value === listing.unit)!.label.toLowerCase()
+  const per = UNITS.find((u) => u.value === listing.unit)!.one
+  const amount = Number(quantity)
+  const tooMuch = amount > listing.quantity
+  const pricePerUnit = listing.negotiable ? Number(price) : listing.pricePerUnit
+  const total = orderTotal({
+    quantity: amount || 0,
+    pricePerUnit: pricePerUnit || 0,
+    days: listing.forHire ? Number(days) : undefined,
+  })
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    const buyer = buyerOf(session)
+    if (!buyer || !(amount > 0) || tooMuch || !(pricePerUnit > 0)) return
+    const order = placeOrder({
+      id: `MO-${Date.now().toString().slice(-6)}`,
+      listing,
+      buyer,
+      quantity: amount,
+      pricePerUnit,
+      days: listing.forHire ? Math.max(1, Math.round(Number(days))) : undefined,
+      handover,
+      handoverOn: handoverOn || undefined,
+      note,
+      now: new Date().toISOString(),
+    })
+    addOrder(order)
+    navigate(`/orders/${order.id}`)
+  }
+
+  return (
+    <Card>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <h2 className="font-display text-sm font-semibold text-ink-900">Order</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={`How much? (${unitWord}, up to ${describeQuantity(listing.quantity, unit)})`}>
+            <input
+              type="number"
+              inputMode="decimal"
+              required
+              min="0.01"
+              step="any"
+              aria-invalid={tooMuch}
+              className={inputClass}
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+            />
+          </Field>
+          {listing.forHire && (
+            <Field label="For how many days?">
+              <input
+                type="number"
+                inputMode="numeric"
+                required
+                min="1"
+                step="1"
+                className={inputClass}
+                value={days}
+                onChange={(e) => setDays(e.target.value)}
+              />
+            </Field>
+          )}
+          {listing.negotiable && (
+            <Field label={`Your offer per ${per} (${listing.currency})`}>
+              <input
+                type="number"
+                inputMode="numeric"
+                required
+                min="1"
+                step="any"
+                className={inputClass}
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+              />
+            </Field>
+          )}
+        </div>
+        {tooMuch && (
+          <p className="text-sm text-status-risk-text" role="alert">
+            Only {describeQuantity(listing.quantity, unit)} available.
+          </p>
+        )}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1.5 text-xs font-medium text-ink-600">Handover</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {HANDOVERS.map((h) => (
+              <label
+                key={h.value}
+                className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm ${
+                  handover === h.value ? 'border-primary-300 bg-primary-50' : 'border-ink-200'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="handover"
+                  className="mt-0.5 accent-primary-600"
+                  checked={handover === h.value}
+                  onChange={() => setHandover(h.value)}
+                />
+                <span>
+                  <span className="font-medium text-ink-900">{h.label}</span>
+                  <span className="block text-xs text-ink-600">{h.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <Field label="When? (optional)">
+          <input
+            type="date"
+            className={inputClass}
+            min={today}
+            value={handoverOn}
+            onChange={(e) => setHandoverOn(e.target.value)}
+          />
+        </Field>
+        <Field label="Note to the seller (optional)">
+          <textarea
+            className={inputClass}
+            rows={2}
+            maxLength={500}
+            placeholder="Where to deliver, a question about quality…"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Field>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl bg-ink-50 p-3 text-sm">
+          <span className="text-ink-600">{listing.negotiable ? 'Total you’re offering' : 'Total'}</span>
+          <span className="text-lg font-semibold text-ink-900">{formatMoneyFull(total, listing.currency)}</span>
+        </div>
+        <p className="text-xs text-ink-500">
+          The seller accepts, counters or declines. You pay them directly, in cash or by mobile money; AgriFlow doesn’t
+          take payments yet.
+        </p>
+        <Button type="submit" disabled={tooMuch}>
+          Place order
+        </Button>
       </form>
     </Card>
   )

@@ -116,7 +116,7 @@ describe('the marketplace', () => {
       await screen.findByRole('heading', { name: 'Irish potatoes, grade A: 24 bags of 100 kg' }),
     ).toBeInTheDocument()
     expect(screen.getByText('RWF 40,000 / bag')).toBeInTheDocument()
-    expect(screen.getByText(/Your listing. 0 people are interested/)).toBeInTheDocument()
+    expect(screen.getByText(/Your listing: 0 open orders, and 0 people interested/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Mark reserved' }))
     expect(
       within(screen.getByRole('heading', { name: /24 bags/ }).parentElement!).getByText('Reserved'),

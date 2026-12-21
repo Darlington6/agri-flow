@@ -347,6 +347,64 @@ export interface ListingInterest {
   createdAt: string
 }
 
+// --- Marketplace orders ---
+// A buyer's order for (some of) a listing. The seller accepts, counters or
+// declines; accepting sets the quantity aside. Payment happens outside the
+// app for now (cash or mobile money), and the seller marks it received.
+export type OrderStatus = 'Placed' | 'Countered' | 'Accepted' | 'Completed' | 'Declined' | 'Cancelled'
+export type OrderHandover = 'collect' | 'deliver'
+export type OrderPayment = 'cash' | 'mobile-money'
+export type OrderSide = 'buyer' | 'seller'
+
+export interface OrderTerms {
+  quantity: number
+  pricePerUnit: number
+}
+
+/** A line in the order's timeline: something that happened, or a message. */
+export interface OrderEvent {
+  id: string
+  /** ISO date and time. */
+  at: string
+  by: OrderSide
+  name: string
+  kind:
+    'placed' | 'countered' | 'accepted' | 'declined' | 'cancelled' | 'handed-over' | 'paid' | 'completed' | 'message'
+  text?: string
+}
+
+export interface MarketOrder {
+  id: string
+  listingId: string
+  // A copy of the listing's details, so the order still reads right if the
+  // listing changes or is taken down.
+  listingTitle: string
+  unit: ListingUnit
+  currency: string
+  forHire: boolean
+  sellerId: string
+  sellerName: string
+  buyerId: string
+  buyerName: string
+  buyerRole: DemoRole
+  /** The terms asked for, then agreed. */
+  quantity: number
+  pricePerUnit: number
+  /** Equipment for hire: for how many days. */
+  days?: number
+  /** The seller's counter-offer, while the order is Countered. */
+  counter?: OrderTerms
+  handover: OrderHandover
+  /** YYYY-MM-DD, when the buyer would like it. */
+  handoverOn?: string
+  handedOver: boolean
+  paid?: { method: OrderPayment; on: string }
+  status: OrderStatus
+  createdAt: string
+  updatedAt: string
+  events: OrderEvent[]
+}
+
 // --- Delivery coordination ---
 export type DeliveryPartnerType = 'Company' | 'Individual'
 export type DeliveryJobStatus = 'Unassigned' | 'Assigned' | 'In Transit' | 'Delivered'

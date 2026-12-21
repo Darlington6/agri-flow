@@ -8,6 +8,7 @@ import type {
   HarvestForecast,
   MarketplaceListing,
   ListingInterest,
+  MarketOrder,
   ListingStatus,
   DeliveryJob,
   DeliveryJobStatus,
@@ -27,6 +28,8 @@ import {
 } from '@/data'
 import { seedHarvestRecords, type DemoHarvestRecord } from '@/data/harvestRecords'
 import { addDays } from '@/lib/date'
+import { marketOrders as seedOrders } from '@/data/orders'
+import { cancelOrder, listingAfter } from '@/lib/orders'
 import { kgPerUnit, type NewHarvest } from '@/lib/harvests'
 
 // Everything a real backend would own once it exists: contracts, demand
@@ -76,6 +79,7 @@ interface PlatformDataValue {
   listings: MarketplaceListing[]
   /** People who said they'd like a listing, newest first. */
   interests: ListingInterest[]
+  orders: MarketOrder[]
   deliveryJobs: DeliveryJob[]
   messages: ChatMessage[]
   kycOverrides: Record<string, KycStatus>
@@ -91,6 +95,10 @@ interface PlatformDataValue {
   expressInterest: (interest: ListingInterest) => void
   updateListing: (listing: MarketplaceListing) => void
   removeListing: (listingId: string) => void
+  /** A new order (see lib/orders.ts placeOrder). */
+  addOrder: (order: MarketOrder) => void
+  /** An order after a step (accept, counter…); the listing's quantity follows. */
+  updateOrder: (order: MarketOrder) => void
   assignDeliveryPartner: (jobId: string, partnerId: string) => void
   setDeliveryStatus: (jobId: string, status: DeliveryJobStatus) => void
   sendMessage: (contractId: string, senderRole: ChatMessage['senderRole'], senderName: string, text: string) => void
@@ -120,6 +128,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
   const [harvestForecasts, setHarvestForecasts] = useState<HarvestForecast[]>(seedHarvestForecasts)
   const [listings, setListings] = useState<MarketplaceListing[]>(seedListings)
   const [interests, setInterests] = useState<ListingInterest[]>([])
+  const [orders, setOrders] = useState<MarketOrder[]>(seedOrders)
   const [deliveryJobs, setDeliveryJobs] = useState<DeliveryJob[]>(seedDeliveryJobs)
   const [messages, setMessages] = useState<ChatMessage[]>(SEED_MESSAGES)
   const [kycOverrides, setKycOverrides] = useState<Record<string, KycStatus>>({})
@@ -270,7 +279,30 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
   const removeListing = useCallback((listingId: string) => {
     setListings((prev) => prev.filter((l) => l.id !== listingId))
     setInterests((prev) => prev.filter((i) => i.listingId !== listingId))
+    // Orders not yet accepted end with it; accepted ones keep their copy of it.
+    const now = new Date().toISOString()
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.listingId === listingId && (o.status === 'Placed' || o.status === 'Countered')
+          ? cancelOrder(o, 'seller', now, 'The listing was taken down.')
+          : o,
+      ),
+    )
   }, [])
+
+  const addOrder = useCallback((order: MarketOrder) => {
+    setOrders((prev) => [order, ...prev])
+  }, [])
+
+  const updateOrder = useCallback(
+    (next: MarketOrder) => {
+      const before = orders.find((o) => o.id === next.id)
+      if (!before) return
+      setOrders((prev) => prev.map((o) => (o.id === next.id ? next : o)))
+      setListings((prev) => prev.map((l) => listingAfter(l, before, next)))
+    },
+    [orders],
+  )
 
   const assignDeliveryPartner = useCallback((jobId: string, partnerId: string) => {
     setDeliveryJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, partnerId, status: 'Assigned' } : j)))
@@ -306,6 +338,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       harvestForecasts,
       listings,
       interests,
+      orders,
       deliveryJobs,
       messages,
       kycOverrides,
@@ -320,6 +353,8 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       expressInterest,
       updateListing,
       removeListing,
+      addOrder,
+      updateOrder,
       assignDeliveryPartner,
       setDeliveryStatus,
       sendMessage,
@@ -334,6 +369,7 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       harvestForecasts,
       listings,
       interests,
+      orders,
       deliveryJobs,
       messages,
       kycOverrides,
@@ -348,6 +384,8 @@ export function PlatformDataProvider({ children }: { children: ReactNode }) {
       expressInterest,
       updateListing,
       removeListing,
+      addOrder,
+      updateOrder,
       assignDeliveryPartner,
       setDeliveryStatus,
       sendMessage,
