@@ -29,6 +29,8 @@ urlpatterns = [
     path("api/v1/", include("apps.production.urls")),
     path("api/v1/", include("apps.leads.urls")),
     path("api/v1/", include("apps.market.urls")),
+    path("api/v1/", include("apps.contracts.urls")),
+    path("api/v1/", include("apps.logistics.urls")),
 ]
 
 # Marketplace photos, served by Django only in local development (only the
