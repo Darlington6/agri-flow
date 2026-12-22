@@ -16,6 +16,9 @@ export type { AuthUser } from './types'
  */
 type Status = 'loading' | 'signed-out' | 'signed-in' | 'unreachable'
 
+const RETRY_FIRST_MS = 10_000
+const RETRY_MAX_MS = 60_000
+
 interface Auth {
   status: Status
   user: AuthUser | null
@@ -115,6 +118,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     return () => subscription.remove()
   }, [status, refresh])
+
+  // While offline, keep trying in the background (10 s, then 20, 40, and every
+  // minute), so a blip at start-up, or iOS asking about the local network,
+  // doesn't leave "You're offline" up until the app is reopened.
+  useEffect(() => {
+    if (status !== 'signed-in' || !offline) return
+    let delay = RETRY_FIRST_MS
+    let timer: ReturnType<typeof setTimeout>
+    const tryAgain = () => {
+      timer = setTimeout(async () => {
+        if (AppState.currentState !== 'background') await refresh(true)
+        delay = Math.min(delay * 2, RETRY_MAX_MS)
+        tryAgain()
+      }, delay)
+    }
+    tryAgain()
+    return () => clearTimeout(timer)
+  }, [status, offline, refresh])
 
   const value = useMemo<Auth>(() => {
     async function signedIn(result: SignedIn) {

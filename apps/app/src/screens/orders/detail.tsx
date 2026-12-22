@@ -15,6 +15,7 @@ import { formatMoney } from '@/market/listings'
 import type { Order, OrderAction, OrderEvent, OrderPayment } from '@/market/types'
 import { radius, space, usePalette } from '@/theme'
 
+import { TransportCard } from '../deliveries/transport-card'
 import { messageFor } from '../harvests/parts'
 import { dateText, termsText, unitName } from '../marketplace/format'
 import { Card, Row, StatusBadge } from './parts'
@@ -85,6 +86,15 @@ export function OrderDetail({ id }: { id: number }) {
             ) : null}
             {error ? <Message tone="risk">{error}</Message> : null}
             <Actions order={order} act={act} busy={busy} />
+            {order.handover === 'deliver' &&
+            order.side &&
+            (order.status === 'accepted' || order.status === 'completed') ? (
+              <TransportCard
+                order={order.id}
+                canAsk={order.status === 'accepted' && !order.handed_over}
+                currency={order.currency}
+              />
+            ) : null}
           </View>
           <View style={styles.side}>
             <Timeline order={order} act={act} busy={busy} />

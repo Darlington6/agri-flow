@@ -40,6 +40,24 @@ describe('routes', () => {
     expect(await screen.findByRole('button', { name: 'Sign in or create an account' })).toBeOnTheScreen()
   })
 
+  it('clears “You’re offline” by itself once AgriFlow answers again', async () => {
+    jest.useFakeTimers()
+    try {
+      saveSession()
+      let online = false
+      fakeApi({ '/api/v1/auth/me/': () => (online ? { status: 200, body: USER } : 'offline') })
+      await renderRouter(routes, { initialUrl: '/' })
+      expect(await screen.findByText(/You’re offline/)).toBeOnTheScreen()
+      online = true
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10_000)
+      })
+      expect(screen.queryByText(/You’re offline/)).toBeNull()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('takes a new account to the welcome steps, and home can’t be reached until they’re done', async () => {
     saveSession({ ...USER, display_name: '', needs_onboarding: true, onboarded_at: null })
     fakeApi({

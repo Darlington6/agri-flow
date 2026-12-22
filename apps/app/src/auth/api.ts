@@ -34,6 +34,18 @@ import type {
   OrderInput,
 } from '@/market/types'
 
+import type {
+  Contract,
+  ContractAction,
+  Job,
+  JobAction,
+  JobInput,
+  OfferInput,
+  Post,
+  PostInput,
+  PostSide,
+} from '@/contracts/types'
+
 import type { AccountChanges, AuthUser, SignedIn } from './types'
 
 /** The API answered with an error. */
@@ -413,4 +425,64 @@ export function orderAction(
   details: { quantity?: string; price_per_unit?: string; method?: string; text?: string } = {},
 ) {
   return request<Order>(`/api/v1/market/orders/${id}/actions/`, post({ action, ...details }))
+}
+
+// Contracts: posts to buy or sell, offers on them, and the contracts that come of it.
+export function getPosts(query: { side?: PostSide; crop?: string; mine?: boolean } = {}) {
+  const params = new URLSearchParams()
+  if (query.side) params.set('side', query.side)
+  if (query.crop) params.set('crop', query.crop)
+  if (query.mine) params.set('mine', '1')
+  const search = params.toString()
+  return request<{ can_buy: boolean; can_sell: boolean; posts: Post[] }>(
+    `/api/v1/contracts/posts/${search ? `?${search}` : ''}`,
+  )
+}
+
+export function getPost(id: number) {
+  return request<Post>(`/api/v1/contracts/posts/${id}/`)
+}
+
+export function createPost(input: PostInput) {
+  return request<Post>('/api/v1/contracts/posts/', post(input))
+}
+
+export function closePost(id: number) {
+  return request<Post>(`/api/v1/contracts/posts/${id}/`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'closed' }),
+  })
+}
+
+export function getContracts() {
+  return request<{ can_buy: boolean; can_sell: boolean; contracts: Contract[] }>('/api/v1/contracts/')
+}
+
+export function getContract(id: number) {
+  return request<Contract>(`/api/v1/contracts/${id}/`)
+}
+
+export function makeOffer(offer: OfferInput) {
+  return request<Contract>('/api/v1/contracts/', post(offer))
+}
+
+/** One step on a contract (see the API's contracts README for each action's details). */
+export function contractAction(id: number, action: ContractAction, details: Record<string, unknown> = {}) {
+  return request<Contract>(`/api/v1/contracts/${id}/actions/`, post({ action, ...details }))
+}
+
+// Deliveries: transport jobs on the open board, booked by delivery partners.
+export function getJobs() {
+  return request<{ is_partner: boolean; board: Job[]; jobs: Job[] }>('/api/v1/deliveries/jobs/')
+}
+
+export function requestJob(input: JobInput) {
+  return request<Job>('/api/v1/deliveries/jobs/', post(input))
+}
+
+export function jobAction(id: number, action: JobAction, text?: string) {
+  return request<Job>(
+    `/api/v1/deliveries/jobs/${id}/actions/`,
+    post(text === undefined ? { action } : { action, text }),
+  )
 }

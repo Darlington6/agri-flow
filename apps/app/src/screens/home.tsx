@@ -51,6 +51,9 @@ export function Home() {
       {/* Everyone can browse what's for sale; farmers and cooperatives sell there. */}
       <Button label={t('home.marketplace')} onPress={() => router.push('/marketplace')} />
       <Button variant="secondary" label={t('home.orders')} onPress={() => router.push('/orders')} />
+      {/* Contracts: commitments for later, both ways. Deliveries: the job board, and transport asked for. */}
+      <Button variant="secondary" label={t('home.contracts')} onPress={() => router.push('/contracts')} />
+      <Button variant="secondary" label={t('home.deliveries')} onPress={() => router.push('/deliveries')} />
 
       {profiles?.length === 0 && <Text>{t('home.staff', { roles: user.roles.map((r) => r.name).join(', ') })}</Text>}
       {user.roles.some((r) => r.slug === 'field_agent') ? (
