@@ -8,7 +8,7 @@ import type { ColorScheme } from './colors'
 /** Light, dark, or whatever the device is set to. */
 export type ThemeChoice = 'system' | ColorScheme
 
-const KEY = 'agriflow.theme'
+const STORAGE_KEY = 'agriflow.theme'
 const CHOICES: readonly ThemeChoice[] = ['system', 'light', 'dark']
 
 interface ThemePreference {
@@ -33,7 +33,7 @@ export function ThemePreferenceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let current = true
-    getItem(KEY)
+    getItem(STORAGE_KEY)
       .then((saved) => {
         if (!current || !CHOICES.includes(saved as ThemeChoice)) return
         setChoice(saved as ThemeChoice)
@@ -49,7 +49,7 @@ export function ThemePreferenceProvider({ children }: { children: ReactNode }) {
   const choose = useCallback((next: ThemeChoice) => {
     setChoice(next)
     tellDevice(next)
-    void setItem(KEY, next)
+    void setItem(STORAGE_KEY, next)
   }, [])
 
   const value = useMemo(() => ({ choice, choose }), [choice, choose])
