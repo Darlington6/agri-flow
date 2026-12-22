@@ -25,6 +25,8 @@ import {
   sendOrderMessage,
   sideOf,
 } from '@/lib/orders'
+import { TransportCard } from '@/components/transport/TransportCard'
+import { orderRoute, requestForOrder } from '@/lib/transport'
 import type { MarketOrder, OrderEvent, OrderSide, OrderPayment } from '@/types'
 
 const now = () => new Date().toISOString()
@@ -55,10 +57,12 @@ export function OrderDetailPage() {
 
 function Order({ order }: { order: MarketOrder }) {
   const { session } = useSession()
-  const { listings } = usePlatformData()
+  const { listings, transportJobs } = usePlatformData()
   const side = sideOf(order, session)
   const listing = listings.find((l) => l.id === order.listingId)
   const handover = HANDOVERS.find((h) => h.value === order.handover)!
+  const jobs = transportJobs.filter((j) => j.orderId === order.id)
+  const canAskTransport = side !== null && order.status === 'Accepted' && !order.handedOver
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -115,6 +119,16 @@ function Order({ order }: { order: MarketOrder }) {
         )}
 
         <Actions order={order} side={side} />
+
+        {order.handover === 'deliver' && (canAskTransport || jobs.length > 0) && (
+          <TransportCard
+            jobs={jobs}
+            route={orderRoute(order, listing)}
+            currency={order.currency}
+            canAsk={canAskTransport}
+            onRequest={(input) => requestForOrder(session, order, listing, transportJobs, input)}
+          />
+        )}
       </div>
 
       <Timeline order={order} side={side} />

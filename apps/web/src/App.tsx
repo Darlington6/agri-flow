@@ -31,6 +31,8 @@ const FarmerDetailPage = page(() => import('@/pages/farmers/FarmerDetailPage'), 
 const DemoSetUpFarmerPage = page(() => import('@/pages/farmers/DemoSetUpFarmerPage'), 'DemoSetUpFarmerPage')
 const ContractsPage = page(() => import('@/pages/contracts/ContractsPage'), 'ContractsPage')
 const ContractDetailPage = page(() => import('@/pages/contracts/ContractDetailPage'), 'ContractDetailPage')
+const PostFormPage = page(() => import('@/pages/contracts/PostFormPage'), 'PostFormPage')
+const PostDetailPage = page(() => import('@/pages/contracts/PostDetailPage'), 'PostDetailPage')
 const ProductionPage = page(() => import('@/pages/ProductionPage'), 'ProductionPage')
 const HarvestPage = page(() => import('@/pages/HarvestPage'), 'HarvestPage')
 const ClimatePage = page(() => import('@/pages/ClimatePage'), 'ClimatePage')
@@ -78,6 +80,8 @@ function App() {
                   <Route path="/farmers/set-up" element={<DemoSetUpFarmerPage />} />
                   <Route path="/farmers/:id" element={<FarmerDetailPage />} />
                   <Route path="/contracts" element={<ContractsPage />} />
+                  <Route path="/contracts/posts/new" element={<PostFormPage />} />
+                  <Route path="/contracts/posts/:id" element={<PostDetailPage />} />
                   <Route path="/contracts/:id" element={<ContractDetailPage />} />
                   <Route path="/production" element={<ProductionPage />} />
                   <Route path="/harvest" element={<HarvestPage />} />

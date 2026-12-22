@@ -42,6 +42,8 @@ src/
                 Checkbox, Sheet, Message, Screen, LogoMark, LogoGlow
   auth/         the API's endpoints, the saved session and useAuth()
   onboarding/   setting up an account: its types and rules (which steps, which roles)
+  market/       the marketplace's and orders' types and helpers
+  contracts/    contracts' and transport jobs' types
   lib/          plain helpers: the API address, phone numbers, Google, secure storage
   theme/        colour roles (light/dark), typefaces, sizes and spacing
   i18n/         languages, dictionaries and t()
@@ -80,6 +82,18 @@ of the web app's). Dates are typed as day, month and year (`DateField`), the sam
 **Setting up accounts for farmers.** Cooperative managers and field agents set up accounts for farmers without a
 smartphone (`src/screens/assisted`): who they are, their phone if any, their farm, and their agreement, by a code
 they read out or a signed paper form (printed with `expo-print`, photographed with `expo-image-picker`).
+
+**Contracts.** From home (`src/screens/contracts`), on the API's `/api/v1/contracts/`, as in the web demo: a
+buyer posts what they're looking to buy, a farmer or cooperative a harvest they're looking to sell, and the other
+side offers on it. Whoever posted accepts an offer (their signature, after ticking "I agree") and whoever offered
+signs to start the contract. Then the supplier records deliveries, the buyer confirms each arrived and marks it
+paid, and the supplier confirms the payment; a cooperative shares its contract among confirmed members. Once
+agreed, each side can call the other.
+
+**Deliveries.** From home (`src/screens/deliveries`), on `/api/v1/deliveries/jobs/`: a delivery partner sees the
+open job board for the regions they serve, books a job, marks it picked up and delivered, and can give it back
+within 30 minutes of booking or up to 7 days before pickup. A contract's or order's page has a Transport card to
+ask for a driver, follow the job, call the driver and confirm it arrived. The fee is paid outside the app.
 
 **Offline.** The session (the API's two tokens) and the account's details are saved in secure storage: the
 keychain on iOS, the keystore on Android, `localStorage` on the web. The app opens signed in from them straight

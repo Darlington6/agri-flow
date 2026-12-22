@@ -2,7 +2,6 @@ import type { Session } from '@/context/SessionContext'
 import type {
   Contract,
   DemandRequest,
-  DeliveryJob,
   Farmer,
   DemoRegion,
   HarvestForecast,
@@ -209,13 +208,4 @@ export function currentDeliveryPartner(session: Session | null) {
   if (session?.role === 'Delivery Partner' && session.deliveryPartnerId)
     return deliveryPartnerById(session.deliveryPartnerId)
   return undefined
-}
-
-// A Delivery Partner's own jobs (booked by them, at any status). Everyone
-// else with delivery visibility (Admin/Super Admin) sees the whole board —
-// the point of self-booking is that partners see the open market, not a
-// pre-filtered slice of it.
-export function myDeliveryJobs(session: Session | null, liveDeliveryJobs: DeliveryJob[]): DeliveryJob[] {
-  if (session?.role !== 'Delivery Partner' || !session.deliveryPartnerId) return []
-  return liveDeliveryJobs.filter((j) => j.partnerId === session.deliveryPartnerId)
 }

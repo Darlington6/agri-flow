@@ -153,6 +153,40 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Added
 
+- **Contracts, both ways** (API `/api/v1/contracts/`, the web demo's Contracts): commitments for later, apart from
+  the marketplace (what's ready now). A buyer posts what they're **looking to buy**, or a farmer or cooperative a
+  coming harvest they're **looking to sell**; the other side offers for part or all of it. Each accepted offer is
+  its own contract between one buyer and one supplier: whoever posted signs by accepting, whoever offered signs
+  to start it. A cooperative shares its contract among its confirmed members (each sees their own share); the
+  supplier records deliveries, the buyer confirms each one arrived and marks it paid (mobile money, bank or
+  cash), and the supplier confirms the payment. Everything received and confirmed paid completes it. Offers never
+  add up to more than a post, even when two are accepted at the same moment (row locks; tested on PostgreSQL).
+  Either side can cancel, with a reason, before anything is delivered; once agreed, each sees the other's phone
+  number to call.
+- **Deliveries job board** (API `/api/v1/deliveries/`): whoever hands something over on an active contract or an
+  accepted marketplace order posts a transport job with a fee; delivery partners in that country (and their
+  service regions) book it, first come first served, mark it picked up and delivered, and the receiver confirms.
+  The fee is paid outside AgriFlow. A driver can give a job back within 30 minutes of booking, or up to 7 days
+  before pickup; after that they call the requester. In the web demo, a contract's or order's page has a
+  Transport card to ask for it, follow the driver, call them, and confirm it arrived; the Job Board shows a
+  driver the open jobs in their regions and their own, with the notice rule; staff see every job on the
+  Harvest page instead of assigning drivers.
+- **Expo app: Contracts and Deliveries** (iOS, Android and web), on the API, built on the demo's template: from
+  home, the contracts list (yours, looking to buy, looking to sell), posting either way, offering on a post,
+  accepting or declining offers, signing, recording deliveries, confirming them and their payments, a
+  cooperative's member shares, the timeline and messages, and a call button once agreed. Deliveries is the job
+  board for delivery partners (book, picked up, delivered, give back with the 7-day notice) and, for everyone
+  else, the transport they asked for. Contracts and accepted orders to be delivered get a Transport card.
+  The API's contracts now include the other side's phone number once agreed.
+- Web demo: the Contracts section moves to the two-way model, with each role's sample contracts to act on. The
+  earlier contracts keep their IDs, so links from the dashboard and the buyer and farmer pages still land; one many
+  farmers supplied is now the cooperative's, shared out among them. The dashboard shows "Contracts waiting on you"
+  and, for farmers and cooperatives, what buyers are looking to buy; the marketplace points sellers of a future
+  harvest to Contracts; the Demand page's "New demand request" becomes "Post what you want to buy"; farmers get
+  Contracts in their menu.
+- Expo app: when it can't reach AgriFlow, it tries again by itself (after 10 seconds, then 20, 40 and every
+  minute) and clears "You're offline" as soon as AgriFlow answers, instead of waiting until the app is reopened.
+
 - **Marketplace orders, for real**: the API's orders (`/api/v1/market/orders/`, migration `market.0002_orders`)
   and the Expo app's Orders (iOS, Android and web), from home and from each listing, built on the demo's
   template below. A listing's page now leads with the order form (an offer when negotiable, days for hire,

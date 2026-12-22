@@ -60,10 +60,11 @@ Mock data is never hardcoded inside components — every page reads from `src/da
 fixtures and small selector functions (`contractsByBuyer`, `farmersByContract`, etc.), mirroring the shape
 a real API client would expose.
 
-Anything a user can actually change at runtime (confirming a match, sending a chat message, posting a
-marketplace listing, assigning a delivery partner, approving KYC) lives in `PlatformDataContext`, not in
-component state — it's seeded from the `src/data/` fixtures and exposes action functions (`requestToSupply`,
-`confirmMatchRequest`, `sendMessage`, ...), the same shape a real API client's mutations would take. Every
+Anything a user can actually change at runtime (offering on a contract post, signing, recording a delivery,
+posting a marketplace listing, booking a transport job, approving KYC) lives in `PlatformDataContext`, not in
+component state — it's seeded from the `src/data/` fixtures and exposes action functions (`addContractPost`,
+`updateSupplyContract`, `updateTransportJob`, ...), the same shape a real API client's mutations would take; the
+rules themselves are pure functions in `src/lib/contracts.ts` and `src/lib/transport.ts`. Every
 scope function in `src/lib/scope.ts` and lookup helper in `src/data/` accepts an optional "live list"
 argument so pages can pass through the current context state instead of the static seed.
 
@@ -102,17 +103,19 @@ than rendering.
   additive rather than a separate parallel role: `isAdminRole(role)` treats Platform Admin and Super
   Admin as equivalent everywhere except the Executive route, so the two never drift out of sync as
   admin-only features are added.
-- **Buyer** — logged in as a specific buyer (Kigali Fresh Foods Ltd. in this demo). Sees only their own
-  demand requests, contracts, harvest forecasts, payments and risk alerts. Farmers and Production are not
-  in their nav or reachable directly.
-- **Farmer** — logged in as a specific farmer (Aline Uwase, one of the growers on contract AG-204 — the
-  same contract the demo Buyer and Field Agent are connected to). Their dashboard is a personalized view
-  of their own contract, expected harvest, climate-smart practice score and payment history. "Farmers" in
+- **Buyer** — logged in as a specific buyer (Kigali Fresh Foods Ltd. in this demo). Posts what they're looking to
+  buy under contract, commits to harvests farmers and cooperatives are selling, and sees only their own contracts,
+  harvest forecasts, payments and risk alerts. Farmers and Production are not in their nav or reachable directly.
+- **Farmer** — logged in as a specific farmer (Aline Uwase, who has a share of her cooperative's contract AG-204,
+  the one the demo Buyer is on). Posts coming harvests to sell under contract and offers to supply what buyers
+  want. Their dashboard is a personalized view of their farm, expected harvest, climate-smart practice score and
+  payment history. "Farmers" in
   their nav goes straight to their own profile rather than a directory; Demand, Production and Finance
   aren't reachable at all.
 - **Cooperative** — logged in as the manager of a farmers' cooperative (Kayonza Growers' Cooperative: seven
   Irish potato and avocado growers in Eastern Province, Aline among them). Sees only its members ("Members" in the
-  nav), the contracts they supply, their harvests, payments and risk alerts. Demand, Production and Finance
+  nav), the cooperative's contracts (signing them, sharing them out among members, recording deliveries), its
+  harvests posted to sell, payments and risk alerts. Demand, Production and Finance
   aren't reachable.
 - **Field Agent** — assigned to a set of regions (Eastern and Southern Province in this demo). Sees only
   farmers, production cycles, harvests and climate risk within those regions. Demand, Contracts and

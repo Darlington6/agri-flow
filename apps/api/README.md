@@ -179,6 +179,43 @@ Photos and videos are saved under `media/listings/` with random names and are pu
 consent-form photos), off on deployed servers until file storage is chosen, where listings are saved without
 photos and the apps say so.
 
+## Contracts (`/api/v1/contracts/`)
+
+Contracts are commitments for later; the marketplace is for produce that's ready now. Either side starts one with a
+**post**: a buyer posts what they're **looking to buy** (`side: buy`), or a farmer or cooperative what they're
+**looking to sell** from a coming harvest (`side: sell`). The other side in that country answers with offers for part
+or all of it, and each offer the poster accepts is its **own contract** between one buyer and one supplier.
+Accepting is the poster's signature, and the contract starts when whoever offered signs too (both send
+`agree: true`). Agreed contracts (`signing`, `active`, `completed`) count towards the post's `taken`; offers never
+add up to more than it, even when two are accepted at the same moment (the post's row is locked while it's
+checked). Money is `price_per_unit` in the country's currency; AgriFlow doesn't move money yet, so payments are
+marked.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET contracts/posts/` | Open posts in the viewer's country (`?side=buy\|sell`, `?crop=`), or `?mine=1` the viewer's own. Each has `side`, `owner_name`, `owner_kind` (`buyer`, `farmer`, `cooperative`), `taken`, `my_contract` (the viewer's open offer or contract on it) and, for its owner, `offers_waiting`. Also `can_buy` and `can_sell`. |
+| `POST contracts/posts/` | `{side: buy\|sell, crop, quantity, unit: kg\|tonne\|bag\|crate, grade?: A\|B\|C, price_per_unit, deliver_by, place, region?, note?, supplier_kind?}`. Buyers post to buy (`place` is where to deliver); farmers and cooperatives post to sell (`place` is where the produce is; `deliver_by` when it can be delivered by). 403 for the wrong role. Region defaults to the poster's. |
+| `GET`/`PATCH contracts/posts/<id>/` | One post; its owner also gets its `contracts`. `PATCH {status: closed}` (the owner) stops offers, and declines those still waiting. |
+| `GET contracts/` | The viewer's offers and contracts (`?side=buying\|supplying\|member`), waiting on them first. Each has `offered_by`, `side` (`buyer`, `supplier` or `member`), `turn`, `value`, `delivered`, `received`, `shares`, `deliveries` (each with `amount` and its payment) and `events`. |
+| `POST contracts/` | An offer on someone else's post: `{post, quantity, price_per_unit?, deliver_by?, delivery_place?, supplier_kind?, note?}` (the post's price and date when left out). Farmers and cooperatives answer posts to buy; buyers answer posts to sell, and give `delivery_place`. One open offer per person per post. |
+| `GET contracts/<id>/` | One contract, for its buyer, its supplier, a cooperative member with a share (who sees only their own share) or staff; 404 for anyone else. A cooperative supplier also gets `members`, its confirmed members. |
+| `POST contracts/<id>/actions/` | `{action, ...}`. Whoever posted `accept`s (`agree`) or `decline`s an offer; whoever offered `withdraw`s until signing, or `sign`s (`agree`). A cooperative sets `shares` (`[{farmer, quantity}]`, confirmed members only, no more than the contract). On an active contract the supplier records `deliver` (`quantity`, `delivered_on`, `note?`; no more than is left); the buyer marks each `receive` and `paid` (`delivery`, `method`: `cash`, `mobile-money`, `bank`); the supplier `confirm-payment`s. Everything received and confirmed paid completes it. `cancel` (`text`, the reason) by either side before anything is delivered; `message` (`text`) any time. 400 when it isn't that side's step; 403 for members and staff. |
+
+## Deliveries (`/api/v1/deliveries/`)
+
+Transport on an open job board. The buyer or supplier on an active contract, or the buyer or seller on an
+accepted marketplace order with `handover: deliver`, asks for it and offers a `fee` (paid outside AgriFlow).
+Delivery partners see open jobs picked up in their `service_regions` (anywhere in their country if they haven't
+said) and book one; the first to book gets it (the job's row is locked, so a second tap at the same moment is
+told it's taken). Once booked, the people on it see each other's phone numbers.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET deliveries/jobs/` | `jobs`: the viewer's (asked for, receiving or booked). For delivery partners, `board`: open jobs they can book, from today on, soonest first. Also `is_partner`. |
+| `POST deliveries/jobs/` | `{contract\|order, pickup_on, fee, from_region?, from_place?, to_region?, to_place?, note?}`. The load and places come from the contract or order (from the supplier's or listing's place; to the contract's delivery place or the buyer's region). One active job at a time per contract or order. |
+| `GET deliveries/jobs/<id>/` | One job, with `role` (`requester`, `receiver`, `partner`, or none for a driver looking at the board) and `phones`. |
+| `POST deliveries/jobs/<id>/actions/` | `{action, text?}`. The driver `book`s, `release`s it (within 30 minutes of booking, or up to 7 days before pickup: `release_until`, `can_release`), marks `picked-up` and `delivered`; the receiver `confirm`s it arrived; whoever asked can `cancel` until pickup (with `text`, the reason, once booked). |
+
 ## Demo requests (`/api/v1/leads/`)
 
 The public site's "Request a demo" form posts to `POST leads/demo-requests/`, without an account. It needs

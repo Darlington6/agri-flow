@@ -86,13 +86,10 @@ export const ROLE_PERMISSIONS: Record<DemoRole, NavKey[]> = {
   'Delivery Partner': ['dashboard', 'delivery', 'marketplace', 'orders', 'settings'],
 }
 
-// Keys a role is permitted to reach (e.g. their own contract detail page)
-// but that shouldn't get a top-level sidebar entry — a Farmer can open their
-// own contract from a link on their dashboard without "Contracts" appearing
-// as if they can browse the network's contract pipeline.
-const NAV_HIDDEN: Partial<Record<DemoRole, NavKey[]>> = {
-  Farmer: ['contracts'],
-}
+// Keys a role is permitted to reach but that shouldn't get a top-level
+// sidebar entry. None at the moment: farmers post harvests and offer to
+// supply from Contracts, so it's in their sidebar too.
+const NAV_HIDDEN: Partial<Record<DemoRole, NavKey[]>> = {}
 
 const PATH_PREFIX_TO_KEY: [string, NavKey][] = [
   ['/dashboard', 'dashboard'],

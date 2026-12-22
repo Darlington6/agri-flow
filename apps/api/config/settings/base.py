@@ -54,6 +54,8 @@ INSTALLED_APPS = [
     "apps.production",
     "apps.leads",
     "apps.market",
+    "apps.contracts",
+    "apps.logistics",
 ]
 
 AUTH_USER_MODEL = "identity.User"

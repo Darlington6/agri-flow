@@ -268,23 +268,150 @@ export interface Notification {
 export type DemoRole =
   'Platform Admin' | 'Buyer' | 'Field Agent' | 'Farmer' | 'Cooperative' | 'Delivery Partner' | 'Super Admin'
 
-// --- Demand-to-contract matching ---
-// A farmer's request to supply (part of) an existing contract's remaining
-// volume. This is the interactive step the rest of the platform assumes has
-// already happened for the seeded demo contracts — creating one and having
-// it confirmed is what actually links a DemandRequest to a Farmer.
-export type MatchRequestStatus = 'Pending' | 'Confirmed' | 'Declined'
+// --- Contracts ---
+// Commitments for later, apart from the marketplace (what's ready now). A
+// buyer posts what they're looking to buy, or a farmer or cooperative what
+// they're looking to sell from a coming harvest; the other side offers for
+// part or all of it, and each accepted offer is its own contract between one
+// buyer and one supplier (apps/api apps/contracts mirrors this).
+export type PostSide = 'buy' | 'sell'
+export type ContractSide = 'buyer' | 'supplier'
+export type ContractUnit = 'kg' | 'tonne' | 'bag' | 'crate'
+/** '' is any grade. */
+export type ContractGrade = 'A' | 'B' | 'C' | ''
+export type SupplierKind = 'farmer' | 'cooperative'
+export type ContractPayment = 'cash' | 'mobile-money' | 'bank'
+export type SupplyStatus = 'offered' | 'signing' | 'active' | 'completed' | 'declined' | 'withdrawn' | 'cancelled'
 
-export interface MatchRequest {
+export interface ContractPost {
   id: string
-  contractId: string
-  demandRequestId: string
-  farmerId: string
-  proposedQuantityTonnes: number
-  message?: string
-  status: MatchRequestStatus
+  side: PostSide
+  ownerId: string
+  ownerName: string
+  ownerKind: 'buyer' | SupplierKind
+  /** A crop code from the setup options (any crop the API knows). */
+  cropId: string
+  quantity: number
+  unit: ContractUnit
+  grade: ContractGrade
+  /** What the poster has in mind; each offer names its own. */
+  pricePerUnit: number
+  currency: string
+  /** Buying: delivered by then. Selling: ready to deliver by then. YYYY-MM-DD. */
+  deliverBy: string
+  /** Buying: where to deliver. Selling: where the produce is. */
+  place: string
+  region: DemoRegion
+  note?: string
+  status: 'open' | 'closed'
   createdAt: string
-  decidedAt?: string
+}
+
+export interface ContractShare {
+  farmerId: string
+  farmerName: string
+  quantity: number
+}
+
+export interface ContractDelivery {
+  id: string
+  quantity: number
+  /** YYYY-MM-DD */
+  deliveredOn: string
+  note?: string
+  receivedAt?: string
+  paid?: { method: ContractPayment; on: string }
+  paymentConfirmedAt?: string
+}
+
+export interface SupplyEvent {
+  id: string
+  at: string
+  by: ContractSide
+  name: string
+  kind:
+    | 'offered'
+    | 'accepted'
+    | 'declined'
+    | 'withdrawn'
+    | 'signed'
+    | 'shares'
+    | 'delivered'
+    | 'received'
+    | 'paid'
+    | 'payment-confirmed'
+    | 'completed'
+    | 'cancelled'
+    | 'message'
+  text?: string
+}
+
+export interface SupplyContract {
+  id: string
+  postId?: string
+  /** The side that answered the post; the other side posted it. */
+  offeredBy: ContractSide
+  buyerId: string
+  buyerName: string
+  supplierId: string
+  supplierKind: SupplierKind
+  supplierName: string
+  // Its own copy of the terms, so it still reads right if the post changes.
+  /** A crop code from the setup options (any crop the API knows). */
+  cropId: string
+  unit: ContractUnit
+  grade: ContractGrade
+  currency: string
+  quantity: number
+  pricePerUnit: number
+  deliverBy: string
+  deliveryPlace: string
+  deliveryRegion: DemoRegion | ''
+  buyerSignedAt?: string
+  supplierSignedAt?: string
+  status: SupplyStatus
+  shares: ContractShare[]
+  deliveries: ContractDelivery[]
+  events: SupplyEvent[]
+  createdAt: string
+  updatedAt: string
+}
+
+// --- Transport jobs (the job board) ---
+// Whoever hands something over on an active contract, or an accepted order to
+// be delivered, posts a job with a fee; a delivery partner serving the pickup
+// region books it, picks it up and delivers it, and the receiver confirms.
+// The fee is paid outside AgriFlow (apps/api apps/logistics mirrors this).
+export type TransportStatus = 'open' | 'booked' | 'picked-up' | 'delivered' | 'confirmed' | 'cancelled'
+
+export interface TransportJob {
+  id: string
+  contractId?: string
+  orderId?: string
+  requesterId: string
+  requesterName: string
+  receiverId: string
+  receiverName: string
+  /** "Irish potatoes, 3 tonnes" */
+  load: string
+  fromRegion: DemoRegion | ''
+  fromPlace: string
+  toRegion: DemoRegion | ''
+  toPlace: string
+  /** YYYY-MM-DD */
+  pickupOn: string
+  fee: number
+  currency: string
+  note?: string
+  status: TransportStatus
+  partnerId?: string
+  partnerName?: string
+  bookedAt?: string
+  pickedUpAt?: string
+  deliveredAt?: string
+  confirmedAt?: string
+  cancelReason?: string
+  createdAt: string
 }
 
 // --- Marketplace ---
@@ -438,14 +565,4 @@ export interface DeliveryJob {
   partnerId?: string
   fee: number
   commission: number
-}
-
-// --- In-app messaging (per contract) ---
-export interface ChatMessage {
-  id: string
-  contractId: string
-  senderRole: DemoRole
-  senderName: string
-  text: string
-  sentAt: string
 }
