@@ -1,164 +1,290 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { UserPlus } from 'lucide-react'
-import clsx from 'clsx'
-import { PageHeader, Card, RiskBadge, Badge } from '@/components/ui'
-import { CONTRACT_PIPELINE_STAGES, buyerById, cropById } from '@/data'
+import { ChevronRight, FileSignature, Plus } from 'lucide-react'
+import { Badge, buttonClasses, EmptyState, inputClass, PageHeader, ProgressBar } from '@/components/ui'
 import { useSession } from '@/context/SessionContext'
 import { usePlatformData } from '@/context/PlatformDataContext'
-import { scopedContracts } from '@/lib/scope'
-import { isAdminRole } from '@/lib/permissions'
-import type { ContractStage } from '@/types'
 import { formatDate } from '@/lib/date'
-import { formatMoneyFull, formatTonnes } from '@/lib/format'
+import { formatMoneyFull } from '@/lib/format'
+import { MARKET_OPTIONS } from '@/lib/marketplaceDemo'
+import {
+  canSeeAllContracts,
+  contractBuyerOf,
+  contractSupplierOf,
+  contractValue,
+  describeAmount,
+  describeCrop,
+  describePrice,
+  isMyPost,
+  nextStep,
+  POST_SIDE_LABEL,
+  sideOf,
+  STATUS_LABEL,
+  STATUS_TONE,
+  taken,
+  turnOf,
+  type Viewer,
+} from '@/lib/contracts'
+import type { ContractPost, PostSide, SupplyContract } from '@/types'
+
+type Tab = 'mine' | PostSide
 
 export function ContractsPage() {
   const { session } = useSession()
-  const { contracts: liveContracts, matchRequests } = usePlatformData()
-  const isBuyer = session?.role === 'Buyer'
-  const isFarmer = session?.role === 'Farmer'
-  const canManageMatches = isAdminRole(session?.role) || isBuyer
-  const contracts = useMemo(() => scopedContracts(session, liveContracts), [session, liveContracts])
-  const [stageFilter, setStageFilter] = useState<ContractStage | 'all'>('all')
+  const { contractPosts, supplyContracts } = usePlatformData()
+  const buyer = contractBuyerOf(session)
+  const supplier = contractSupplierOf(session)
+  const staff = canSeeAllContracts(session)
 
-  const pendingByContract = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const m of matchRequests) {
-      if (m.status === 'Pending') counts.set(m.contractId, (counts.get(m.contractId) ?? 0) + 1)
-    }
-    return counts
-  }, [matchRequests])
+  const mine = useMemo(
+    () => (staff ? supplyContracts : supplyContracts.filter((c) => sideOf(c, session) !== null)),
+    [staff, supplyContracts, session],
+  )
+  const myPosts = contractPosts.filter((p) => p.status === 'open' && isMyPost(p, session))
+  const yourTurn = (c: SupplyContract) => {
+    const side = sideOf(c, session)
+    return (side === 'buyer' || side === 'supplier') && turnOf(c) === side
+  }
+  const waiting = mine.filter(yourTurn).length
 
-  const stageCounts = useMemo(() => {
-    const counts = new Map<ContractStage, number>()
-    for (const c of contracts) counts.set(c.stage, (counts.get(c.stage) ?? 0) + 1)
-    return counts
-  }, [contracts])
+  const [tab, setTab] = useState<Tab>(() => (mine.length || staff ? 'mine' : supplier ? 'buy' : 'sell'))
+  const [crop, setCrop] = useState('')
 
-  const filtered = stageFilter === 'all' ? contracts : contracts.filter((c) => c.stage === stageFilter)
-  const totalPending = contracts.reduce((sum, c) => sum + (pendingByContract.get(c.id) ?? 0), 0)
+  const board = (side: PostSide) =>
+    contractPosts.filter((p) => p.side === side && p.status === 'open' && (!crop || p.cropId === crop))
+
+  const tabs: { key: Tab; label: string; count: number }[] = [
+    { key: 'mine', label: staff ? 'All contracts' : 'My contracts', count: mine.length },
+    { key: 'buy', label: POST_SIDE_LABEL.buy, count: board('buy').length },
+    { key: 'sell', label: POST_SIDE_LABEL.sell, count: board('sell').length },
+  ]
+
+  // Waiting on you first, then the most recently changed.
+  const shownContracts = [...mine].sort(
+    (a, b) => Number(yourTurn(b)) - Number(yourTurn(a)) || b.updatedAt.localeCompare(a.updatedAt),
+  )
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Production Contracts"
-        subtitle={
-          isBuyer || isFarmer
-            ? 'Your contract(s) as they move through the pipeline, from demand to payment.'
-            : 'Every contract moves through the same pipeline, from buyer demand to farmer payment.'
-        }
+        title="Contracts"
+        subtitle="Commitments for later: agree the terms now, both sign, and deliver over time. For produce that’s ready now, use the marketplace."
         actions={
-          canManageMatches && totalPending > 0 ? (
-            <Badge tone="warn">
-              <UserPlus className="h-3 w-3" />
-              {totalPending} farmer request{totalPending === 1 ? '' : 's'} awaiting review
-            </Badge>
-          ) : undefined
+          <div className="flex flex-wrap gap-2">
+            {buyer && (
+              <Link to="/contracts/posts/new?side=buy" className={buttonClasses('primary', 'sm')}>
+                <Plus className="h-4 w-4" aria-hidden />
+                Post what you want to buy
+              </Link>
+            )}
+            {supplier && (
+              <Link to="/contracts/posts/new?side=sell" className={buttonClasses('primary', 'sm')}>
+                <Plus className="h-4 w-4" aria-hidden />
+                Post a harvest to sell
+              </Link>
+            )}
+          </div>
         }
       />
 
-      <Card padded={false} className="overflow-x-auto">
-        <div className="flex min-w-max items-stretch gap-1 p-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Contracts">
+        {tabs.map((t) => (
           <button
-            onClick={() => setStageFilter('all')}
-            className={clsx(
-              'flex flex-1 flex-col items-center gap-1 rounded-xl px-3 py-3 text-center transition-colors',
-              stageFilter === 'all' ? 'bg-primary-50' : 'hover:bg-ink-50',
-            )}
+            key={t.key}
+            type="button"
+            aria-pressed={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className={`flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors ${
+              tab === t.key
+                ? 'border-primary-300 bg-primary-50 text-primary-800'
+                : 'border-ink-200 text-ink-600 hover:bg-ink-50'
+            }`}
           >
-            <span
-              className={clsx(
-                'font-display text-lg font-semibold',
-                stageFilter === 'all' ? 'text-primary-800' : 'text-ink-800',
-              )}
-            >
-              {contracts.length}
-            </span>
-            <span className="text-[11px] font-medium text-ink-600">All contracts</span>
+            {t.label}
+            <span className="text-xs text-ink-500">{t.count}</span>
+            {t.key === 'mine' && waiting > 0 && (
+              <span className="rounded-full bg-status-warn-bg px-2 py-0.5 text-xs text-status-warn-text">
+                {waiting} to answer
+              </span>
+            )}
           </button>
-          {CONTRACT_PIPELINE_STAGES.map((stage, i) => (
-            <div key={stage} className="flex items-center">
-              <span className="mx-1 hidden text-ink-200 sm:block">→</span>
-              <button
-                onClick={() => setStageFilter(stage)}
-                className={clsx(
-                  'flex flex-col items-center gap-1 rounded-xl px-3 py-3 text-center transition-colors',
-                  stageFilter === stage ? 'bg-primary-50' : 'hover:bg-ink-50',
-                )}
-              >
-                <span
-                  className={clsx(
-                    'font-display text-lg font-semibold',
-                    stageFilter === stage ? 'text-primary-800' : 'text-ink-800',
-                  )}
-                >
-                  {stageCounts.get(stage) ?? 0}
-                </span>
-                <span className="w-24 text-[11px] leading-tight font-medium text-ink-600">
-                  {String(i + 1).padStart(2, '0')}. {stage}
-                </span>
-              </button>
-            </div>
-          ))}
-        </div>
-      </Card>
+        ))}
+      </div>
 
-      <Card padded={false}>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[840px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-ink-100 text-xs font-medium tracking-wide text-ink-500 uppercase">
-                <th className="px-5 py-3 font-medium">Contract</th>
-                <th className="px-3 py-3 font-medium">Buyer</th>
-                <th className="px-3 py-3 font-medium">Crop</th>
-                <th className="px-3 py-3 font-medium">Quantity</th>
-                <th className="px-3 py-3 font-medium">Expected Delivery</th>
-                <th className="px-3 py-3 font-medium">Value</th>
-                <th className="px-3 py-3 font-medium">Stage</th>
-                <th className="px-3 py-3 font-medium">Risk</th>
-                {canManageMatches && <th className="px-5 py-3 font-medium">Requests</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((c) => (
-                <tr key={c.id} className="border-b border-ink-50 last:border-0 hover:bg-ink-50/60">
-                  <td className="px-5 py-3">
-                    <Link to={`/contracts/${c.id}`} className="font-medium text-primary-700 hover:text-primary-800">
-                      {c.id}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-3 text-ink-600">{buyerById(c.buyerId)?.name}</td>
-                  <td className="px-3 py-3 text-ink-600">{cropById(c.cropId)?.name}</td>
-                  <td className="px-3 py-3 text-ink-600">
-                    {formatTonnes(c.suppliedQuantityTonnes)} / {formatTonnes(c.contractedQuantityTonnes)}
-                  </td>
-                  <td className="px-3 py-3 text-ink-600">{formatDate(c.expectedDeliveryDate)}</td>
-                  <td className="px-3 py-3 text-ink-600">{formatMoneyFull(c.value)}</td>
-                  <td className="px-3 py-3 text-ink-600">{c.stage}</td>
-                  <td className="px-3 py-3">
-                    <RiskBadge level={c.riskLevel} />
-                  </td>
-                  {canManageMatches && (
-                    <td className="px-5 py-3">
-                      {(pendingByContract.get(c.id) ?? 0) > 0 ? (
-                        <Link to={`/contracts/${c.id}`}>
-                          <Badge tone="warn">
-                            <UserPlus className="h-3 w-3" />
-                            {pendingByContract.get(c.id)} pending
-                          </Badge>
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-ink-300">—</span>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {tab === 'mine' ? (
+        <div className="flex flex-col gap-6">
+          {myPosts.length > 0 && (
+            <section className="flex flex-col gap-3" aria-labelledby="your-posts">
+              <h2 id="your-posts" className="font-display text-sm font-semibold text-ink-700">
+                Your posts
+              </h2>
+              <ul className="flex flex-col gap-3">
+                {myPosts.map((p) => (
+                  <li key={p.id}>
+                    <PostRow post={p} contracts={supplyContracts} mine />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {shownContracts.length ? (
+            <section className="flex flex-col gap-3" aria-labelledby="your-contracts">
+              <h2 id="your-contracts" className="font-display text-sm font-semibold text-ink-700">
+                {staff ? 'Every contract and offer' : 'Your contracts and offers'}
+              </h2>
+              <ul className="flex flex-col gap-3">
+                {shownContracts.map((c) => (
+                  <li key={c.id}>
+                    <ContractRow contract={c} viewer={staff ? null : sideOf(c, session)} yourTurn={yourTurn(c)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <EmptyState
+              icon={FileSignature}
+              title="No contracts yet"
+              description={
+                supplier
+                  ? 'Offer to supply what a buyer is looking for, or post a coming harvest for buyers to commit to.'
+                  : buyer
+                    ? 'Post what you want to buy, or commit to a harvest a farmer or cooperative is selling.'
+                    : 'Contracts are between buyers and farmers or cooperatives.'
+              }
+              action={
+                <button
+                  type="button"
+                  className={buttonClasses('outline', 'sm')}
+                  onClick={() => setTab(supplier ? 'buy' : 'sell')}
+                >
+                  {supplier ? 'See what buyers are looking for' : 'See harvests for sale'}
+                </button>
+              }
+            />
+          )}
         </div>
-        <div className="h-2" />
-      </Card>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <p className="max-w-prose text-sm text-ink-600">
+              {tab === 'buy'
+                ? 'What buyers want to buy under contract. Farmers and cooperatives offer to supply part or all of it.'
+                : 'Coming harvests farmers and cooperatives want to sell under contract. Buyers offer to take part or all of it.'}
+            </p>
+            <label className="flex items-center gap-2 text-sm text-ink-600">
+              Crop
+              <select className={`${inputClass} w-auto`} value={crop} onChange={(e) => setCrop(e.target.value)}>
+                <option value="">All crops</option>
+                {MARKET_OPTIONS.crops.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {board(tab).length ? (
+            <ul className="flex flex-col gap-3">
+              {board(tab).map((p) => (
+                <li key={p.id}>
+                  <PostRow post={p} contracts={supplyContracts} mine={isMyPost(p, session)} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState
+              icon={FileSignature}
+              title={tab === 'buy' ? 'Nobody is looking to buy this right now' : 'No harvests for sale right now'}
+              description="New posts show up here as soon as they’re made."
+            />
+          )}
+        </div>
+      )}
     </div>
+  )
+}
+
+function PostRow({ post, contracts, mine }: { post: ContractPost; contracts: SupplyContract[]; mine: boolean }) {
+  const done = taken(post, contracts)
+  const waiting = contracts.filter((c) => c.postId === post.id && c.status === 'offered').length
+  return (
+    <Link
+      to={`/contracts/posts/${post.id}`}
+      className="flex items-center gap-4 rounded-2xl border border-ink-200 bg-surface p-4 transition-colors hover:border-primary-300"
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={post.side === 'buy' ? 'info' : 'good'}>{POST_SIDE_LABEL[post.side]}</Badge>
+          {mine && <Badge tone="neutral">Yours</Badge>}
+          {mine && waiting > 0 && (
+            <Badge tone="warn">
+              {waiting} offer{waiting === 1 ? '' : 's'} to answer
+            </Badge>
+          )}
+          <span className="text-xs text-ink-500">
+            {post.side === 'buy' ? 'Deliver by' : 'Ready by'} {formatDate(post.deliverBy)}
+          </span>
+        </div>
+        <p className="font-medium text-ink-900">
+          {describeAmount(post.quantity, post.unit)} of {describeCrop(post).toLowerCase()}
+        </p>
+        <p className="text-sm text-ink-600">
+          {post.ownerName} · {post.place}
+        </p>
+        <p className="text-sm text-ink-700">{describePrice(post)}</p>
+        {done > 0 && (
+          <div className="flex items-center gap-2 text-xs text-ink-500">
+            <ProgressBar value={(done / post.quantity) * 100} className="max-w-40" />
+            {describeAmount(done, post.unit)} agreed
+          </div>
+        )}
+      </div>
+      <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden />
+    </Link>
+  )
+}
+
+function ContractRow({
+  contract: c,
+  viewer,
+  yourTurn,
+}: {
+  contract: SupplyContract
+  viewer: Viewer | null
+  yourTurn: boolean
+}) {
+  const other =
+    viewer === 'buyer'
+      ? `With ${c.supplierName}`
+      : viewer === 'supplier'
+        ? `With ${c.buyerName}`
+        : `${c.supplierName} to ${c.buyerName}`
+  const { session } = useSession()
+  const share = viewer === 'member' ? c.shares.find((s) => s.farmerId === session?.farmerId) : undefined
+  return (
+    <Link
+      to={`/contracts/${c.id}`}
+      className="flex items-center gap-4 rounded-2xl border border-ink-200 bg-surface p-4 transition-colors hover:border-primary-300"
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status]}</Badge>
+          {yourTurn && <Badge tone="warn">Your turn: {nextStep(c)?.toLowerCase()}</Badge>}
+          {viewer === 'member' && <Badge tone="neutral">Your cooperative’s</Badge>}
+          <span className="text-xs text-ink-500">
+            {c.id} · {formatDate(c.updatedAt.slice(0, 10))}
+          </span>
+        </div>
+        <p className="font-medium text-ink-900">
+          {describeAmount(c.quantity, c.unit)} of {describeCrop(c).toLowerCase()}
+        </p>
+        <p className="text-sm text-ink-600">{other}</p>
+        <p className="text-sm text-ink-700">
+          {describePrice(c)} · <span className="font-medium">{formatMoneyFull(contractValue(c), c.currency)}</span>
+          {share ? ` · your share ${describeAmount(share.quantity, c.unit)}` : ''}
+        </p>
+      </div>
+      <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden />
+    </Link>
   )
 }

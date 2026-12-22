@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, MapPin, Building2 } from 'lucide-react'
-import { PageHeader, Card, Button, Badge, KycBadge, ProgressBar } from '@/components/ui'
+import { PageHeader, Card, Badge, KycBadge, ProgressBar, buttonClasses } from '@/components/ui'
 import { cropById, buyerById } from '@/data'
 import { useSession } from '@/context/SessionContext'
 import { usePlatformData, resolveKycStatus } from '@/context/PlatformDataContext'
@@ -9,7 +9,6 @@ import { scopedBuyers, isDemandVisible } from '@/lib/scope'
 import type { DemandStatus } from '@/types'
 import { formatDate } from '@/lib/date'
 import { formatTonnes } from '@/lib/format'
-import { NewDemandRequestModal } from './NewDemandRequestModal'
 import { formatPrice } from '@/lib/format'
 
 const STATUS_TONE: Record<DemandStatus, 'good' | 'warn' | 'info' | 'neutral'> = {
@@ -21,11 +20,10 @@ const STATUS_TONE: Record<DemandStatus, 'good' | 'warn' | 'info' | 'neutral'> = 
 
 export function BuyersPage() {
   const { session } = useSession()
-  const { demandRequests: allDemands, createDemandRequest, kycOverrides } = usePlatformData()
+  const { demandRequests: allDemands, kycOverrides } = usePlatformData()
   const isBuyer = session?.role === 'Buyer'
   const buyers = useMemo(() => scopedBuyers(session), [session])
   const demands = useMemo(() => allDemands.filter((d) => isDemandVisible(session, d)), [allDemands, session])
-  const [modalOpen, setModalOpen] = useState(false)
 
   return (
     <div className="flex flex-col gap-6">
@@ -33,14 +31,16 @@ export function BuyersPage() {
         title="Buyer Demand"
         subtitle={
           isBuyer
-            ? `Track demand requests for ${buyers[0]?.name ?? 'your organization'} and how they're being contracted to farmers.`
-            : "Manage institutional demand and track how it's being contracted to farmers."
+            ? `What ${buyers[0]?.name ?? 'your organization'} has needed, and how much of it farmers have contracted. New needs are posted in Contracts.`
+            : 'The buyers on the network, what they’ve needed, and how much of it farmers have contracted.'
         }
         actions={
-          <Button onClick={() => setModalOpen(true)}>
-            <Plus className="h-4 w-4" />
-            New Demand Request
-          </Button>
+          isBuyer ? (
+            <Link to="/contracts/posts/new?side=buy" className={buttonClasses('primary')}>
+              <Plus className="h-4 w-4" aria-hidden />
+              Post what you want to buy
+            </Link>
+          ) : undefined
         }
       />
 
@@ -130,17 +130,6 @@ export function BuyersPage() {
           {demands.length === 0 && <p className="text-sm text-ink-500">No demand requests yet.</p>}
         </div>
       </div>
-
-      {modalOpen && (
-        <NewDemandRequestModal
-          onClose={() => setModalOpen(false)}
-          lockedBuyerId={isBuyer ? buyers[0]?.id : undefined}
-          onCreate={(d) => {
-            createDemandRequest(d)
-            setModalOpen(false)
-          }}
-        />
-      )}
     </div>
   )
 }

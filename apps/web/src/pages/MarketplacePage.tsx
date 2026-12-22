@@ -54,7 +54,7 @@ export function MarketplacePage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Marketplace"
-        subtitle="Produce, farm inputs, equipment and farm residue for sale across the network, outside contracts."
+        subtitle="Produce, farm inputs, equipment and farm residue that’s ready now, for sale across the network."
         actions={
           selling ? (
             <Link to="/marketplace/new" className={buttonClasses('primary')}>
@@ -64,6 +64,15 @@ export function MarketplacePage() {
           ) : undefined
         }
       />
+      {seller && seller.kind !== 'staff' && (
+        <p className="-mt-3 text-sm text-ink-600">
+          Selling a future harvest?{' '}
+          <Link to="/contracts/posts/new?side=sell" className="font-medium text-primary-700 hover:underline">
+            Post it as a contract
+          </Link>
+          , and let buyers commit before it’s ready.
+        </p>
+      )}
 
       {/* Search, categories and filters stay at the top while the list scrolls;
           the filters fold away so the bar stays short on a phone. */}
