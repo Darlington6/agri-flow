@@ -7,6 +7,11 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Security
 
+- `sqlparse` is at 0.6.1 (CVE-2026-112307), in the API through Django.
+- `css-select` is held at 7.0.0 or later, which brings `domutils` 4.1 (GHSA-5pwf-qwq7-cwxj, GHSA-pvqx-4ghw-x6gp
+  and three more, one high: deeply nested documents overflow the stack or take quadratic time). It comes in
+  through the marketing site's build (`astro` → `svgo`), at build time only; `svgo` passes its own adapter, so
+  its CSS selector matching works the same.
 - `plist` is held at 5.0.1 or later (GHSA-rwwr-mcmf-whxp, high: uncontrolled recursion in its binary parser). It
   comes in through Expo's iOS config tooling (`xcode` → `simple-plist`), at build time only; 5.x is ESM-only,
   which Node 24's `require` loads, and `simple-plist` reads and writes `Info.plist` files the same.
