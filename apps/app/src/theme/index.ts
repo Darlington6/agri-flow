@@ -1,14 +1,19 @@
-import { useColorScheme } from 'react-native'
-
-import { colors, type ColorScheme, type Palette } from './colors'
+import { colors, type Palette } from './colors'
+import { useScheme } from './preference'
 
 export { colors, type ColorRole, type ColorScheme, type Palette } from './colors'
-export { fontFiles, fonts, maxContentWidth, radius, space, type, type TextVariant } from './typography'
+export {
+  fontFiles,
+  fonts,
+  maxContentWidth,
+  radius,
+  space,
+  type,
+  type TextVariant,
+  wideContentWidth,
+} from './typography'
 
-/** The device's light or dark setting. A manual choice comes with the account settings. */
-export function useScheme(): ColorScheme {
-  return useColorScheme() === 'dark' ? 'dark' : 'light'
-}
+export { ThemePreferenceProvider, useScheme, useThemePreference, type ThemeChoice } from './preference'
 
 /** The colour roles for the current light or dark setting. */
 export function usePalette(): Palette {

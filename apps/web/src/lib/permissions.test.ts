@@ -65,6 +65,9 @@ describe('canAccess', () => {
     expect(canAccess('Delivery Partner', '/dashboard')).toBe(true)
     expect(canAccess('Delivery Partner', '/contracts')).toBe(false)
     expect(canAccess('Delivery Partner', '/finance')).toBe(false)
+    // Everyone browses the marketplace.
+    expect(canAccess('Delivery Partner', '/marketplace/ML-001')).toBe(true)
+    expect(canAccess('Field Agent', '/marketplace')).toBe(true)
   })
 
   it('never blocks paths outside the permission map (e.g. the 404 page)', () => {
@@ -82,9 +85,9 @@ describe('canAccess', () => {
 })
 
 describe('navKeysForRole', () => {
-  it('hides Contracts from the farmer sidebar while keeping the page reachable', () => {
-    expect(navKeysForRole('Farmer')).not.toContain('contracts')
-    expect(canAccess('Farmer', '/contracts/AG-204')).toBe(true)
+  it('gives farmers Contracts in the sidebar, to post harvests and offer to supply', () => {
+    expect(navKeysForRole('Farmer')).toContain('contracts')
+    expect(canAccess('Farmer', '/contracts/posts/new')).toBe(true)
   })
 
   it('only ever lists pages the role is allowed to reach', () => {

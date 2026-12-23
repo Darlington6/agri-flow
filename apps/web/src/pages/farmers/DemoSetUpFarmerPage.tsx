@@ -28,6 +28,8 @@ export function DemoSetUpFarmerPage() {
       setUpBy: session?.name ?? 'You',
       ownCooperative: group?.name ?? null,
       photoUploads: true,
+      // The demo's field agent covers some regions, as staff assign them.
+      areas: group ? [] : (session?.agentRegions ?? []),
       termsVersion: 'demo',
       loadOptions: async (country) => demoSetupOptions(country),
       async requestCode() {
@@ -55,7 +57,7 @@ export function DemoSetUpFarmerPage() {
       // The photo never leaves the browser in the demo.
       uploadForm: pause,
     }),
-    [session?.name, group?.name],
+    [session?.name, session?.agentRegions, group],
   )
 
   if (session?.role !== 'Cooperative' && session?.role !== 'Field Agent') return <Navigate to="/farmers" replace />

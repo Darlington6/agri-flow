@@ -42,6 +42,8 @@ src/
                 Checkbox, Sheet, Message, Screen, LogoMark, LogoGlow
   auth/         the API's endpoints, the saved session and useAuth()
   onboarding/   setting up an account: its types and rules (which steps, which roles)
+  market/       the marketplace's and orders' types and helpers
+  contracts/    contracts' and transport jobs' types
   lib/          plain helpers: the API address, phone numbers, Google, secure storage
   theme/        colour roles (light/dark), typefaces, sizes and spacing
   i18n/         languages, dictionaries and t()
@@ -66,6 +68,12 @@ device; the API says where they got to. Staff skip the role step; someone alread
 Back (top left, and Android's back button) steps back through it. It needs a connection, and says so when
 there isn't one.
 
+**Your account.** From home, as on the web (`src/screens/account`): how they sign in, adding the phone (a texted
+code) or email (a link, opened on any device) they don't have yet; the name others see, country and language;
+their roles with details to edit, and adding another role (the setup's role step); and light, dark or the
+device's setting, kept on this device (`src/theme/preference.tsx`, which also tells iOS and Android, so the
+keyboard and Android's bottom bar match).
+
 **Harvests.** Farmers record harvests (crop, quantity in kg, tonnes, bags or crates, grade, date, note) and see
 totals by crop and grade for a period they choose; a cooperative's manager sees its confirmed members' totals
 and records for members without a phone (`src/screens/harvests`, rules in `src/production/harvests.ts`, a copy
@@ -74,6 +82,18 @@ of the web app's). Dates are typed as day, month and year (`DateField`), the sam
 **Setting up accounts for farmers.** Cooperative managers and field agents set up accounts for farmers without a
 smartphone (`src/screens/assisted`): who they are, their phone if any, their farm, and their agreement, by a code
 they read out or a signed paper form (printed with `expo-print`, photographed with `expo-image-picker`).
+
+**Contracts.** From home (`src/screens/contracts`), on the API's `/api/v1/contracts/`, as in the web demo: a
+buyer posts what they're looking to buy, a farmer or cooperative a harvest they're looking to sell, and the other
+side offers on it. Whoever posted accepts an offer (their signature, after ticking "I agree") and whoever offered
+signs to start the contract. Then the supplier records deliveries, the buyer confirms each arrived and marks it
+paid, and the supplier confirms the payment; a cooperative shares its contract among confirmed members. Once
+agreed, each side can call the other.
+
+**Deliveries.** From home (`src/screens/deliveries`), on `/api/v1/deliveries/jobs/`: a delivery partner sees the
+open job board for the regions they serve, books a job, marks it picked up and delivered, and can give it back
+within 30 minutes of booking or up to 7 days before pickup. A contract's or order's page has a Transport card to
+ask for a driver, follow the job, call the driver and confirm it arrived. The fee is paid outside the app.
 
 **Offline.** The session (the API's two tokens) and the account's details are saved in secure storage: the
 keychain on iOS, the keystore on Android, `localStorage` on the web. The app opens signed in from them straight
@@ -101,7 +121,9 @@ the same files.
 
 Expo Go runs everything except Google's sign-in on the device. For that, build the app once with EAS
 (`eas.json`) and install it instead of Expo Go; it then loads your code from Metro like Expo Go does
-(`npm run dev`, then open the app). Rebuild only when native packages or `app.json` change.
+(`npm run dev`, then open the app). Rebuild only when native packages or `app.json` change: the marketplace
+added `expo-image-manipulator` (photos are shrunk on the phone before they upload) and `expo-video`, so builds
+made before it need making again.
 
 ```bash
 npx eas-cli login                                         # once

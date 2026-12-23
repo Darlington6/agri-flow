@@ -7,6 +7,21 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Security
 
+- `sqlparse` is at 0.6.1 (CVE-2026-112307), in the API through Django.
+- `css-select` is held at 7.0.0 or later, which brings `domutils` 4.1 (GHSA-5pwf-qwq7-cwxj, GHSA-pvqx-4ghw-x6gp
+  and three more, one high: deeply nested documents overflow the stack or take quadratic time). It comes in
+  through the marketing site's build (`astro` → `svgo`), at build time only; `svgo` passes its own adapter, so
+  its CSS selector matching works the same.
+- `plist` is held at 5.0.1 or later (GHSA-rwwr-mcmf-whxp, high: uncontrolled recursion in its binary parser). It
+  comes in through Expo's iOS config tooling (`xcode` → `simple-plist`), at build time only; 5.x is ESM-only,
+  which Node 24's `require` loads, and `simple-plist` reads and writes `Info.plist` files the same.
+- `parse5` is held at 8.1.1 or later (high: denial of service), in the Expo app's test tooling only (`jsdom` 26
+  under `jest-environment-jsdom`).
+- The web app's Docker image (local `docker compose` only; the deployed web app is on Vercel) runs on
+  `nginx:1.31-alpine` (Alpine 3.24) instead of `nginx:1.27-alpine`, whose Alpine 3.21 is out of support. Snyk
+  counted 161 known issues in the old image (4 critical) and 7 in the new one (none critical).
+- `glob` is held at 14.0.6 or later (GHSA-c6wh-w8c3-cv3g, moderate) and `minimatch` at 11.0.10 or later (low).
+  The old `glob` 7 came in through Jest's coverage tooling in the Expo app, so `test-exclude` is held at 7.
 - `cross-spawn` is held at 7.1.2 or later across the repo (GHSA-ghv9-86vm-4v8m, critical: command injection on
   Windows). Jest, Expo and other build tools brought in 7.0.6, which stopped every PR at the CI audit.
 - `glob` and `minimatch` are held at their fixed versions (14.0.2+ and 11.0.1+) across the repo. The Expo app's
@@ -27,6 +42,13 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
   7.4.4 → 7.4.7.
 
 ### Changed
+
+- The marketplace's search, categories and filters stay at the top while the list scrolls (web demo and Expo
+  app), and crop, province, sort, "Show sold" and "My listings" fold away under a Filters button that counts
+  the ones on.
+- Expo app: `expo` 58.1.4, `expo-router` 58.1.1, React Native 0.88.2 and the other SDK 58 patch releases,
+  with `@expo/metro-runtime` listed directly, so EAS builds' `expo doctor` check passes; `@expo/ui`, unused,
+  is removed (smaller builds).
 
 - Web app: the sign-in, setup and account pages show the same backdrop as the Expo app, the glowing logo from
   the top-left corner and the faint mark at the bottom-right, at the same strengths, so text over them stays
@@ -136,6 +158,79 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Added
 
+- **Contracts, both ways** (API `/api/v1/contracts/`, the web demo's Contracts): commitments for later, apart from
+  the marketplace (what's ready now). A buyer posts what they're **looking to buy**, or a farmer or cooperative a
+  coming harvest they're **looking to sell**; the other side offers for part or all of it. Each accepted offer is
+  its own contract between one buyer and one supplier: whoever posted signs by accepting, whoever offered signs
+  to start it. A cooperative shares its contract among its confirmed members (each sees their own share); the
+  supplier records deliveries, the buyer confirms each one arrived and marks it paid (mobile money, bank or
+  cash), and the supplier confirms the payment. Everything received and confirmed paid completes it. Offers never
+  add up to more than a post, even when two are accepted at the same moment (row locks; tested on PostgreSQL).
+  Either side can cancel, with a reason, before anything is delivered; once agreed, each sees the other's phone
+  number to call.
+- **Deliveries job board** (API `/api/v1/deliveries/`): whoever hands something over on an active contract or an
+  accepted marketplace order posts a transport job with a fee; delivery partners in that country (and their
+  service regions) book it, first come first served, mark it picked up and delivered, and the receiver confirms.
+  The fee is paid outside AgriFlow. A driver can give a job back within 30 minutes of booking, or up to 7 days
+  before pickup; after that they call the requester. In the web demo, a contract's or order's page has a
+  Transport card to ask for it, follow the driver, call them, and confirm it arrived; the Job Board shows a
+  driver the open jobs in their regions and their own, with the notice rule; staff see every job on the
+  Harvest page instead of assigning drivers.
+- **Expo app: Contracts and Deliveries** (iOS, Android and web), on the API, built on the demo's template: from
+  home, the contracts list (yours, looking to buy, looking to sell), posting either way, offering on a post,
+  accepting or declining offers, signing, recording deliveries, confirming them and their payments, a
+  cooperative's member shares, the timeline and messages, and a call button once agreed. Deliveries is the job
+  board for delivery partners (book, picked up, delivered, give back with the 7-day notice) and, for everyone
+  else, the transport they asked for. Contracts and accepted orders to be delivered get a Transport card.
+  The API's contracts now include the other side's phone number once agreed.
+- Web demo: the Contracts section moves to the two-way model, with each role's sample contracts to act on. The
+  earlier contracts keep their IDs, so links from the dashboard and the buyer and farmer pages still land; one many
+  farmers supplied is now the cooperative's, shared out among them. The dashboard shows "Contracts waiting on you"
+  and, for farmers and cooperatives, what buyers are looking to buy; the marketplace points sellers of a future
+  harvest to Contracts; the Demand page's "New demand request" becomes "Post what you want to buy"; farmers get
+  Contracts in their menu.
+- Expo app: when it can't reach AgriFlow, it tries again by itself (after 10 seconds, then 20, 40 and every
+  minute) and clears "You're offline" as soon as AgriFlow answers, instead of waiting until the app is reopened.
+
+- **Marketplace orders, for real**: the API's orders (`/api/v1/market/orders/`, migration `market.0002_orders`)
+  and the Expo app's Orders (iOS, Android and web), from home and from each listing, built on the demo's
+  template below. A listing's page now leads with the order form (an offer when negotiable, days for hire,
+  collect or delivery, a date, a note) or, once ordered, "See your order"; its seller sees how many orders are
+  open. Accepting takes the quantity off the listing in the same database transaction, so two buyers can't
+  be given the same crates. Taking a listing down cancels its orders not yet accepted.
+- The demo's **marketplace orders**, the template for the real ones. A buyer orders from a listing (how much,
+  an offer when the price is negotiable, days for hired equipment, collect or delivery, a date and a note) and
+  lands on the order's page (`/orders/:id`). The seller accepts, counters or declines; accepting sets that
+  quantity aside on the listing (sold out at nothing left) and cancelling an accepted order gives it back.
+  The seller then marks it handed over and paid (cash or mobile money; AgriFlow doesn't take payments yet),
+  which completes it. Each order has a timeline with messages. The new Orders page (`/orders`, for every
+  role) lists Buying and, for farmers and cooperatives, Selling, with orders waiting on you first; staff see
+  every order without changing it. "I'm interested" stays, as "Just a question?" under the order form.
+- **The Marketplace, for real**: the API's `market` app (`/api/v1/market/`, migration `market.0001_initial`)
+  and the Expo app's Marketplace (iOS, Android and web), from home for everyone. Listings in the viewer's
+  country with search, category tabs and counts, crop and province filters and sorting; a listing's page with
+  its photos and video, the seller, and "I'm interested"; sellers post, edit (photos included: add, remove,
+  choose the cover), mark reserved or sold, delete, and see who's interested and their messages. Photos are
+  shrunk on the phone to 1600 px before they upload (`expo-image-manipulator`) and videos play with
+  `expo-video`, so the development build needs making again. Uploads are on locally (`LISTING_MEDIA_UPLOADS`)
+  and off on deployed servers until file storage is chosen. List screens now use more of a wide screen.
+- The demo's Marketplace, rebuilt as the template for the real one: five categories (produce, farm inputs,
+  equipment for sale or hire, farm residue, and other, where the seller says what it is) with counts, search, crop and province filters, sorting, sold
+  listings hidden unless asked for, and cards with a cover photo or video, price per unit, quantity, place and
+  date. Each listing has its own page (`/marketplace/:id`) with a gallery, the seller, and "I'm interested"
+  (how much, and a message), which the seller sees on their listing; sellers edit (`/marketplace/:id/edit`),
+  mark reserved or sold, and delete after confirming. Farmers and cooperatives post from `/marketplace/new`, starting from a recorded harvest if they like, with up to 8 photos
+  (shrunk on the device to 1600 px) and one video of up to 60 seconds. Everyone can browse, field agents and
+  delivery partners included; staff can edit or take down any listing. Photos only where a licensed photo shows
+  what's for sale.
+- `npm run check`: runs everything CI runs, both security audits included, before a push (`scripts/check.sh`).
+- Field agents' regions: staff assign provinces to a field agent in `/admin` (Field agent areas), and the agent
+  sets up farmers' accounts only there, with only those provinces offered (web app and Expo app, as the demo's
+  field agent already had). An agent with none assigned still covers their whole country. API migration
+  `network.0003_field_agent_areas`.
+- The Expo app's account page, as the web app's: adding a phone number or email to sign in with, the name others
+  see, country and language, editing each role's details, adding another role, and light, dark or the device's
+  setting (kept on the device). Reached from home.
 - Continue with Google in the Expo app on iOS and Android, with Google's own sign-in on the device
   (`@react-native-google-signin/google-signin`). It needs a development or store build, made with EAS
   (`apps/app/eas.json`: development, simulator, preview and production profiles), so the button stays hidden
@@ -319,6 +414,13 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Fixed
 
+- Expo app: tick boxes in a row (the marketplace's "Show sold" and "My listings") showed as tall empty boxes
+  with no label; long pick lists other than countries (crops) said "Search countries".
+- Setting up a farmer's account could make two: a double tap, or trying again after a slow reply or a failed
+  photo upload, sent the form twice, and the second set up the same farmer again. Each form now carries a
+  one-time key, and the same form sent again returns the account it already set up (web app, Expo app and
+  demo); a second tap while the first is on its way is ignored. API migration
+  `compliance.0004_assisted_consent_request_key`. Any duplicate already made can be deleted in `/admin`.
 - Trying sign-in over and over locally no longer locks you out for an hour: local Docker allows 100 texts or
   emails an hour per caller and 50 emails per address (`SIGN_IN_THROTTLE_RATE`, `EMAILS_PER_ADDRESS_PER_HOUR`).
   Tests, staging and production keep 5 of each.

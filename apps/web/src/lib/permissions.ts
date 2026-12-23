@@ -10,6 +10,7 @@ export type NavKey =
   | 'climate'
   | 'finance'
   | 'marketplace'
+  | 'orders'
   | 'delivery'
   | 'executive'
   | 'copilot'
@@ -33,6 +34,7 @@ const PLATFORM_ADMIN_KEYS: NavKey[] = [
   'climate',
   'finance',
   'marketplace',
+  'orders',
   'copilot',
   'settings',
 ]
@@ -44,21 +46,50 @@ const PLATFORM_ADMIN_KEYS: NavKey[] = [
 export const ROLE_PERMISSIONS: Record<DemoRole, NavKey[]> = {
   'Platform Admin': PLATFORM_ADMIN_KEYS,
   'Super Admin': [...PLATFORM_ADMIN_KEYS, 'executive'],
-  Buyer: ['dashboard', 'demand', 'contracts', 'harvest', 'climate', 'finance', 'marketplace', 'copilot', 'settings'],
-  'Field Agent': ['dashboard', 'farmers', 'production', 'harvest', 'climate', 'copilot', 'settings'],
-  Farmer: ['dashboard', 'farmers', 'contracts', 'harvest', 'climate', 'marketplace', 'copilot', 'settings'],
+  Buyer: [
+    'dashboard',
+    'demand',
+    'contracts',
+    'harvest',
+    'climate',
+    'finance',
+    'marketplace',
+    'orders',
+    'copilot',
+    'settings',
+  ],
+  'Field Agent': [
+    'dashboard',
+    'farmers',
+    'production',
+    'harvest',
+    'climate',
+    'marketplace',
+    'orders',
+    'copilot',
+    'settings',
+  ],
+  Farmer: ['dashboard', 'farmers', 'contracts', 'harvest', 'climate', 'marketplace', 'orders', 'copilot', 'settings'],
   // A cooperative's manager: their members, the contracts they're on, and what's coming in.
-  Cooperative: ['dashboard', 'farmers', 'contracts', 'harvest', 'climate', 'marketplace', 'copilot', 'settings'],
-  'Delivery Partner': ['dashboard', 'delivery', 'settings'],
+  Cooperative: [
+    'dashboard',
+    'farmers',
+    'contracts',
+    'harvest',
+    'climate',
+    'marketplace',
+    'orders',
+    'copilot',
+    'settings',
+  ],
+  // Everyone can browse the marketplace (see lib/marketplace.ts for who sells).
+  'Delivery Partner': ['dashboard', 'delivery', 'marketplace', 'orders', 'settings'],
 }
 
-// Keys a role is permitted to reach (e.g. their own contract detail page)
-// but that shouldn't get a top-level sidebar entry — a Farmer can open their
-// own contract from a link on their dashboard without "Contracts" appearing
-// as if they can browse the network's contract pipeline.
-const NAV_HIDDEN: Partial<Record<DemoRole, NavKey[]>> = {
-  Farmer: ['contracts'],
-}
+// Keys a role is permitted to reach but that shouldn't get a top-level
+// sidebar entry. None at the moment: farmers post harvests and offer to
+// supply from Contracts, so it's in their sidebar too.
+const NAV_HIDDEN: Partial<Record<DemoRole, NavKey[]>> = {}
 
 const PATH_PREFIX_TO_KEY: [string, NavKey][] = [
   ['/dashboard', 'dashboard'],
@@ -70,6 +101,7 @@ const PATH_PREFIX_TO_KEY: [string, NavKey][] = [
   ['/climate', 'climate'],
   ['/finance', 'finance'],
   ['/marketplace', 'marketplace'],
+  ['/orders', 'orders'],
   ['/delivery', 'delivery'],
   ['/executive', 'executive'],
   ['/copilot', 'copilot'],

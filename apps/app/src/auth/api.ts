@@ -3,6 +3,8 @@
 // difference that matters on phones: no connection is an OfflineError and
 // never signs anyone out. Only the API saying the session is over does.
 
+import { Platform } from 'react-native'
+
 import { API_URL } from '@/lib/config'
 import type { CropTotal, HarvestRecord, NewHarvest, Period } from '@/production/harvests'
 
@@ -19,6 +21,30 @@ import type {
   SelfServeRole,
   SetupOptions,
 } from '@/onboarding/types'
+
+import type { UploadFile } from '@/market/media'
+import type {
+  Listing,
+  ListingCategory,
+  ListingInput,
+  ListingInterest,
+  ListingStatus,
+  Order,
+  OrderAction,
+  OrderInput,
+} from '@/market/types'
+
+import type {
+  Contract,
+  ContractAction,
+  Job,
+  JobAction,
+  JobInput,
+  OfferInput,
+  Post,
+  PostInput,
+  PostSide,
+} from '@/contracts/types'
 
 import type { AccountChanges, AuthUser, SignedIn } from './types'
 
@@ -176,6 +202,11 @@ export function confirmPhoneAdd(phoneNumber: string, code: string) {
   return request<AuthUser>('/api/v1/auth/me/phone/confirm/', post({ phone_number: phoneNumber, code }))
 }
 
+/** Emails a link that adds the address once opened (on any device; no sign-in needed there). */
+export function requestEmailAdd(email: string) {
+  return request<{ debug_link?: string }>('/api/v1/auth/me/email/', post({ email }))
+}
+
 // ── Setting up an account ────────────────────────────────────────────────
 
 export function getOnboarding() {
@@ -258,7 +289,10 @@ export function recordMemberHarvest(membershipId: number, harvest: NewHarvest) {
 // ── Accounts set up for farmers (assisted sign-up) ──────────────────────
 
 export function getAssistedFarmers() {
-  return request<{ photo_uploads: boolean; farmers: AssistedFarmer[] }>('/api/v1/network/assisted-farmers/')
+  // areas: a field agent's regions; empty for anywhere in their country.
+  return request<{ photo_uploads: boolean; areas: string[]; farmers: AssistedFarmer[] }>(
+    '/api/v1/network/assisted-farmers/',
+  )
 }
 
 export function requestConsentCode(phoneNumber: string) {
@@ -296,6 +330,10 @@ export function createProfile<R extends SelfServeRole>(role: R, details: Partial
   return request<Profile>('/api/v1/network/profiles/', post({ ...details, role }))
 }
 
+export function updateProfile<R extends SelfServeRole>(role: R, details: Partial<RoleDetails[R]>) {
+  return request<Profile>(`/api/v1/network/profiles/${role}/`, { method: 'PATCH', body: JSON.stringify(details) })
+}
+
 /** Retires the refresh token on the server. Best effort: offline, it expires on its own. */
 export async function retireRefreshToken(refresh: string): Promise<void> {
   try {
@@ -307,4 +345,144 @@ export async function retireRefreshToken(refresh: string): Promise<void> {
   } catch {
     // Offline.
   }
+}
+
+// --- Marketplace ---
+
+export function getListings(query = '') {
+  return request<{ can_sell: boolean; counts: Partial<Record<ListingCategory | 'all', number>>; listings: Listing[] }>(
+    `/api/v1/market/listings/${query}`,
+  )
+}
+
+export function getListing(id: number) {
+  return request<Listing>(`/api/v1/market/listings/${id}/`)
+}
+
+export function createListing(listing: ListingInput) {
+  return request<Listing>('/api/v1/market/listings/', post(listing))
+}
+
+export function updateListing(id: number, changes: Partial<ListingInput> & { status?: ListingStatus }) {
+  return request<Listing>(`/api/v1/market/listings/${id}/`, { method: 'PATCH', body: JSON.stringify(changes) })
+}
+
+export function deleteListing(id: number) {
+  return request<void>(`/api/v1/market/listings/${id}/`, { method: 'DELETE' })
+}
+
+/** A photo or the video; returns the listing with it. */
+export async function addListingMedia(id: number, file: UploadFile) {
+  const body = new FormData()
+  if (Platform.OS === 'web') {
+    // A browser needs the file itself; the picker gives a blob: or data: URL.
+    const blob = await (await fetch(file.uri)).blob()
+    body.append('file', new File([blob], file.name, { type: file.type }))
+  } else {
+    // React Native sends a { uri, name, type } part as the file itself.
+    body.append('file', file as unknown as Blob)
+  }
+  return request<Listing>(`/api/v1/market/listings/${id}/media/`, { method: 'POST', body })
+}
+
+export function removeListingMedia(id: number, mediaId: number) {
+  return request<void>(`/api/v1/market/listings/${id}/media/${mediaId}/`, { method: 'DELETE' })
+}
+
+/** Puts the photos and video in this order; the first is the cover. */
+export function orderListingMedia(id: number, order: number[]) {
+  return request<Listing>(`/api/v1/market/listings/${id}/media/order/`, {
+    method: 'PUT',
+    body: JSON.stringify({ order }),
+  })
+}
+
+export function sendInterest(id: number, interest: { quantity: string | null; message: string }) {
+  return request<ListingInterest>(`/api/v1/market/listings/${id}/interest/`, post(interest))
+}
+
+/** Everyone interested (the seller only). */
+export function getInterests(id: number) {
+  return request<ListingInterest[]>(`/api/v1/market/listings/${id}/interest/`)
+}
+
+export function getOrders(side?: 'buying' | 'selling') {
+  return request<{ can_sell: boolean; orders: Order[] }>(`/api/v1/market/orders/${side ? `?side=${side}` : ''}`)
+}
+
+export function getOrder(id: number) {
+  return request<Order>(`/api/v1/market/orders/${id}/`)
+}
+
+export function placeOrder(order: OrderInput) {
+  return request<Order>('/api/v1/market/orders/', post(order))
+}
+
+/** One step on an order: accept, counter (quantity, price_per_unit), decline, cancel, hand-over, paid (method), message (text). */
+export function orderAction(
+  id: number,
+  action: OrderAction,
+  details: { quantity?: string; price_per_unit?: string; method?: string; text?: string } = {},
+) {
+  return request<Order>(`/api/v1/market/orders/${id}/actions/`, post({ action, ...details }))
+}
+
+// Contracts: posts to buy or sell, offers on them, and the contracts that come of it.
+export function getPosts(query: { side?: PostSide; crop?: string; mine?: boolean } = {}) {
+  const params = new URLSearchParams()
+  if (query.side) params.set('side', query.side)
+  if (query.crop) params.set('crop', query.crop)
+  if (query.mine) params.set('mine', '1')
+  const search = params.toString()
+  return request<{ can_buy: boolean; can_sell: boolean; posts: Post[] }>(
+    `/api/v1/contracts/posts/${search ? `?${search}` : ''}`,
+  )
+}
+
+export function getPost(id: number) {
+  return request<Post>(`/api/v1/contracts/posts/${id}/`)
+}
+
+export function createPost(input: PostInput) {
+  return request<Post>('/api/v1/contracts/posts/', post(input))
+}
+
+export function closePost(id: number) {
+  return request<Post>(`/api/v1/contracts/posts/${id}/`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'closed' }),
+  })
+}
+
+export function getContracts() {
+  return request<{ can_buy: boolean; can_sell: boolean; contracts: Contract[] }>('/api/v1/contracts/')
+}
+
+export function getContract(id: number) {
+  return request<Contract>(`/api/v1/contracts/${id}/`)
+}
+
+export function makeOffer(offer: OfferInput) {
+  return request<Contract>('/api/v1/contracts/', post(offer))
+}
+
+/** One step on a contract (see the API's contracts README for each action's details). */
+export function contractAction(id: number, action: ContractAction, details: Record<string, unknown> = {}) {
+  return request<Contract>(`/api/v1/contracts/${id}/actions/`, post({ action, ...details }))
+}
+
+// Deliveries: transport jobs on the open board, booked by delivery partners.
+export function getJobs() {
+  return request<{ is_partner: boolean; board: Job[]; jobs: Job[] }>('/api/v1/deliveries/jobs/')
+}
+
+export function requestJob(input: JobInput) {
+  return request<Job>('/api/v1/deliveries/jobs/', post(input))
+}
+
+export function jobAction(id: number, action: JobAction, text?: string) {
+  return request<Job>(
+    `/api/v1/deliveries/jobs/${id}/actions/`,
+    post(text === undefined ? { action } : { action, text }),
+  )
 }

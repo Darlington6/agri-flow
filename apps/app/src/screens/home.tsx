@@ -48,6 +48,12 @@ export function Home() {
       {who ? <Text color="muted">{t('home.signedInAs', { who })}</Text> : null}
       {offline && <Message>{t('home.offline')}</Message>}
       <Text>{t('home.ready.body')}</Text>
+      {/* Everyone can browse what's for sale; farmers and cooperatives sell there. */}
+      <Button label={t('home.marketplace')} onPress={() => router.push('/marketplace')} />
+      <Button variant="secondary" label={t('home.orders')} onPress={() => router.push('/orders')} />
+      {/* Contracts: commitments for later, both ways. Deliveries: the job board, and transport asked for. */}
+      <Button variant="secondary" label={t('home.contracts')} onPress={() => router.push('/contracts')} />
+      <Button variant="secondary" label={t('home.deliveries')} onPress={() => router.push('/deliveries')} />
 
       {profiles?.length === 0 && <Text>{t('home.staff', { roles: user.roles.map((r) => r.name).join(', ') })}</Text>}
       {user.roles.some((r) => r.slug === 'field_agent') ? (
@@ -61,6 +67,7 @@ export function Home() {
       ))}
       {failed && !offline && !profiles && <Message tone="risk">{t('home.rolesFailed')}</Message>}
 
+      <Button variant="secondary" label={t('home.account')} onPress={() => router.push('/account')} />
       <Button variant="secondary" label={t('home.signOut')} onPress={signOut} />
     </Screen>
   )

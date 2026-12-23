@@ -13,19 +13,25 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "check": "bash scripts/check.sh"
   },
   "devDependencies": {
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "turbo": "^2.11.13"
+    "turbo": "^2.11.17"
   },
   "pnpm": {
     "overrides": {
       "cross-spawn@>=7.0.0 <7.1.0": "^7.1.2",
-      "glob@>=9.0.0 <14.0.2": "^14.0.2",
-      "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
+      "glob@>=9.0.0 <14.0.6": "^14.0.6",
+      "test-exclude@<7": "^7.0.1",
+      "minimatch@>=7.0.0 <11.0.10": "^11.0.10",
+      "css-what@<8.1.0": "^8.1.0",
+      "plist@<5.0.1": "^5.0.1",
+      "parse5@>=7.0.0 <8.1.1": "^8.1.1",
+      "css-select@>=6.0.0 <7.0.0": "^7.0.0"
     }
   }
 }

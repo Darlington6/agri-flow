@@ -19,12 +19,19 @@ type Handler = (body: Record<string, unknown> | null, init: RequestInit) => Repl
 
 /** Answers by path; anything not listed is a 404. Records each call. */
 export function fakeApi(routes: Record<string, Handler>) {
-  const calls: { path: string; body: Record<string, unknown> | null; auth?: string }[] = []
+  const calls: { path: string; query: string; body: Record<string, unknown> | null; auth?: string; method: string }[] =
+    []
   const fetchMock = jest.fn(async (url: string, init: RequestInit = {}) => {
-    const path = new URL(url).pathname
-    const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null
+    const { pathname: path, search: query } = new URL(url)
+    // A file upload is recorded as { upload: true }; anything else is JSON.
+    const body =
+      init.body instanceof FormData
+        ? { upload: true }
+        : init.body
+          ? (JSON.parse(String(init.body)) as Record<string, unknown>)
+          : null
     const auth = (init.headers as Record<string, string> | undefined)?.Authorization
-    calls.push({ path, body, auth })
+    calls.push({ path, query, body, auth, method: init.method ?? 'GET' })
     const reply = routes[path]?.(body, init) ?? { status: 404, body: { detail: 'Not found.' } }
     if (reply === 'offline') throw new TypeError('Network request failed')
     return {

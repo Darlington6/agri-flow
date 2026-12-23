@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { ApiError, OfflineError } from '@/auth'
@@ -13,6 +13,7 @@ import { TextField } from '@/components/text-field'
 import { useI18n, type Translate } from '@/i18n'
 import { printConsentForm } from '@/lib/consent-form'
 import { formatPhone } from '@/lib/phone'
+import { newRequestKey } from '@/lib/request-key'
 import type {
   AssistedFarmer,
   ConsentMethod,
@@ -44,11 +45,25 @@ export interface AssistedDriver {
   /** A manager's own cooperative (farmers join it); null for field agents, who choose one. */
   ownCooperative: string | null
   photoUploads: boolean
+  /** A field agent's regions, where they set farmers up; empty: anywhere in the country. */
+  areas?: string[]
   termsVersion: string
   loadOptions: (country: string) => Promise<SetupOptions>
   requestCode: (phone: string) => Promise<{ debugCode?: string }>
   setUp: (farmer: NewAssistedFarmer) => Promise<AssistedFarmer>
   uploadForm: (farmerId: number, photo: PickedPhoto) => Promise<void>
+}
+
+/** Only a field agent's regions to choose from, where the country has a list (none assigned: all). */
+export function inAreas(options: SetupOptions, areas: string[]): SetupOptions {
+  if (!areas.length || !options.regions) return options
+  return { ...options, regions: options.regions.filter((r) => areas.includes(r.name)) }
+}
+
+function listOf(items: string[], t: Translate): string {
+  return items.length > 1
+    ? t('welcome.role.and', { first: items.slice(0, -1).join(', '), second: items.at(-1)! })
+    : items[0]
 }
 
 type Step = 'about' | 'phone' | 'farm' | 'agreement' | 'done'
@@ -99,9 +114,14 @@ export function AssistedFlow({
   const [farm, setFarm] = useState<(Partial<FarmerDetails> & { cooperative_id?: number | null }) | null>(null)
   const [options, setOptions] = useState<SetupOptions | null>(null)
   const [created, setCreated] = useState<AssistedFarmer | null>(null)
+  // Sending this form again returns the account it already set up.
+  const [requestKey] = useState(newRequestKey)
 
   useEffect(() => {
-    driver.loadOptions(driver.country).then(setOptions, () => setOptions(null))
+    driver.loadOptions(driver.country).then(
+      (loaded) => setOptions(inAreas(loaded, driver.areas ?? [])),
+      () => setOptions(null),
+    )
   }, [driver])
 
   const index = STEPS.indexOf(step)
@@ -152,16 +172,21 @@ export function AssistedFlow({
 
       {step === 'farm' ? (
         options ? (
-          <RoleDetailsForm
-            role="farmer"
-            options={options}
-            submitLabel={t('common.continue')}
-            fixedCooperative={driver.ownCooperative ?? undefined}
-            onSubmit={async (details) => {
-              setFarm(details)
-              setStep('agreement')
-            }}
-          />
+          <>
+            {driver.areas?.length ? (
+              <Text color="muted">{t('assisted.farm.areas', { regions: listOf(driver.areas, t) })}</Text>
+            ) : null}
+            <RoleDetailsForm
+              role="farmer"
+              options={options}
+              submitLabel={t('common.continue')}
+              fixedCooperative={driver.ownCooperative ?? undefined}
+              onSubmit={async (details) => {
+                setFarm(details)
+                setStep('agreement')
+              }}
+            />
+          </>
         ) : (
           <Text color="muted">{t('common.loading')}</Text>
         )
@@ -182,6 +207,7 @@ export function AssistedFlow({
               farm: farmDetails,
               cooperative_id: driver.ownCooperative ? null : (cooperative_id ?? null),
               ...consent,
+              request_key: requestKey,
             })
             if (photo) await driver.uploadForm(result.id, photo)
             setCreated(result)
@@ -243,7 +269,12 @@ function Agreement({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Set at once, unlike busy, so a quick double tap is ignored.
+  const inFlight = useRef(false)
+
   async function run(action: () => Promise<void>) {
+    if (inFlight.current) return
+    inFlight.current = true
     setBusy(true)
     setError(null)
     try {
@@ -251,6 +282,7 @@ function Agreement({
     } catch (err) {
       setError(messageFor(err, t))
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }

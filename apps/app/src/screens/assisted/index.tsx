@@ -28,6 +28,7 @@ export function SetUpFarmers() {
   const { user } = useAuth()
   const [farmers, setFarmers] = useState<AssistedFarmer[] | null>(null)
   const [photoUploads, setPhotoUploads] = useState(false)
+  const [areas, setAreas] = useState<string[]>([])
   const [ownCooperative, setOwnCooperative] = useState<string | null>(null)
   const [termsVersion, setTermsVersion] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -40,6 +41,7 @@ export function SetUpFarmers() {
       .then(([list, profiles, onboarding]) => {
         setFarmers(list.farmers)
         setPhotoUploads(list.photo_uploads)
+        setAreas(list.areas ?? [])
         const cooperative = profiles.find((p) => p.role === 'cooperative')
         setOwnCooperative(cooperative && 'name' in cooperative ? cooperative.name : null)
         setTermsVersion(onboarding.terms_version)
@@ -56,6 +58,7 @@ export function SetUpFarmers() {
             setUpBy: user.display_name,
             ownCooperative,
             photoUploads,
+            areas,
             termsVersion,
             loadOptions: api.getSetupOptions,
             async requestCode(phone) {
@@ -69,7 +72,7 @@ export function SetUpFarmers() {
             },
           }
         : null,
-    [user, farmers, ownCooperative, photoUploads, termsVersion],
+    [user, farmers, ownCooperative, photoUploads, areas, termsVersion],
   )
 
   const back = () => {
