@@ -31,11 +31,18 @@ const FarmerDetailPage = page(() => import('@/pages/farmers/FarmerDetailPage'), 
 const DemoSetUpFarmerPage = page(() => import('@/pages/farmers/DemoSetUpFarmerPage'), 'DemoSetUpFarmerPage')
 const ContractsPage = page(() => import('@/pages/contracts/ContractsPage'), 'ContractsPage')
 const ContractDetailPage = page(() => import('@/pages/contracts/ContractDetailPage'), 'ContractDetailPage')
+const PostFormPage = page(() => import('@/pages/contracts/PostFormPage'), 'PostFormPage')
+const PostDetailPage = page(() => import('@/pages/contracts/PostDetailPage'), 'PostDetailPage')
 const ProductionPage = page(() => import('@/pages/ProductionPage'), 'ProductionPage')
 const HarvestPage = page(() => import('@/pages/HarvestPage'), 'HarvestPage')
 const ClimatePage = page(() => import('@/pages/ClimatePage'), 'ClimatePage')
 const FinancePage = page(() => import('@/pages/FinancePage'), 'FinancePage')
 const MarketplacePage = page(() => import('@/pages/MarketplacePage'), 'MarketplacePage')
+const ListingDetailPage = page(() => import('@/pages/marketplace/ListingDetailPage'), 'ListingDetailPage')
+const OrdersPage = page(() => import('@/pages/orders/OrdersPage'), 'OrdersPage')
+const OrderDetailPage = page(() => import('@/pages/orders/OrderDetailPage'), 'OrderDetailPage')
+const NewListingPage = page(() => import('@/pages/marketplace/ListingFormPage'), 'NewListingPage')
+const EditListingPage = page(() => import('@/pages/marketplace/ListingFormPage'), 'EditListingPage')
 const DeliveryPage = page(() => import('@/pages/DeliveryPage'), 'DeliveryPage')
 const ExecutivePage = page(() => import('@/pages/ExecutivePage'), 'ExecutivePage')
 const CopilotPage = page(() => import('@/pages/CopilotPage'), 'CopilotPage')
@@ -73,12 +80,19 @@ function App() {
                   <Route path="/farmers/set-up" element={<DemoSetUpFarmerPage />} />
                   <Route path="/farmers/:id" element={<FarmerDetailPage />} />
                   <Route path="/contracts" element={<ContractsPage />} />
+                  <Route path="/contracts/posts/new" element={<PostFormPage />} />
+                  <Route path="/contracts/posts/:id" element={<PostDetailPage />} />
                   <Route path="/contracts/:id" element={<ContractDetailPage />} />
                   <Route path="/production" element={<ProductionPage />} />
                   <Route path="/harvest" element={<HarvestPage />} />
                   <Route path="/climate" element={<ClimatePage />} />
                   <Route path="/finance" element={<FinancePage />} />
                   <Route path="/marketplace" element={<MarketplacePage />} />
+                  <Route path="/marketplace/new" element={<NewListingPage />} />
+                  <Route path="/marketplace/:id" element={<ListingDetailPage />} />
+                  <Route path="/marketplace/:id/edit" element={<EditListingPage />} />
+                  <Route path="/orders" element={<OrdersPage />} />
+                  <Route path="/orders/:id" element={<OrderDetailPage />} />
                   <Route path="/delivery" element={<DeliveryPage />} />
                   <Route path="/executive" element={<ExecutivePage />} />
                   <Route path="/copilot" element={<CopilotPage />} />

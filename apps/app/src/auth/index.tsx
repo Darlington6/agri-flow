@@ -16,6 +16,9 @@ export type { AuthUser } from './types'
  */
 type Status = 'loading' | 'signed-out' | 'signed-in' | 'unreachable'
 
+const RETRY_FIRST_MS = 10_000
+const RETRY_MAX_MS = 60_000
+
 interface Auth {
   status: Status
   user: AuthUser | null
@@ -34,6 +37,10 @@ interface Auth {
   /** Texts a code to add a number; it's only added once confirmed. */
   requestPhoneAdd: (phoneNumber: string) => Promise<{ debugCode?: string }>
   confirmPhoneAdd: (phoneNumber: string, code: string) => Promise<void>
+  /** Emails a link that adds the address; `debugLink` only from a local API. */
+  requestEmailAdd: (email: string) => Promise<{ debugLink?: string }>
+  /** Fetches the account again (e.g. after adding a role). */
+  reload: () => Promise<void>
   /** Tries again after `unreachable`. */
   retry: () => Promise<void>
   signOut: () => Promise<void>
@@ -112,6 +119,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.remove()
   }, [status, refresh])
 
+  // While offline, keep trying in the background (10 s, then 20, 40, and every
+  // minute), so a blip at start-up, or iOS asking about the local network,
+  // doesn't leave "You're offline" up until the app is reopened.
+  useEffect(() => {
+    if (status !== 'signed-in' || !offline) return
+    let delay = RETRY_FIRST_MS
+    let timer: ReturnType<typeof setTimeout>
+    const tryAgain = () => {
+      timer = setTimeout(async () => {
+        if (AppState.currentState !== 'background') await refresh(true)
+        delay = Math.min(delay * 2, RETRY_MAX_MS)
+        tryAgain()
+      }, delay)
+    }
+    tryAgain()
+    return () => clearTimeout(timer)
+  }, [status, offline, refresh])
+
   const value = useMemo<Auth>(() => {
     async function signedIn(result: SignedIn) {
       await saveTokens({ access: result.access, refresh: result.refresh })
@@ -147,6 +172,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async confirmPhoneAdd(phoneNumber, code) {
         show(await api.confirmPhoneAdd(phoneNumber, code))
+      },
+      async requestEmailAdd(email) {
+        const { debug_link } = await api.requestEmailAdd(email)
+        logForDev(`Link to add ${email}`, debug_link)
+        return { debugLink: debug_link }
+      },
+      async reload() {
+        show(await api.getMe())
       },
       async retry() {
         setStatus('loading')

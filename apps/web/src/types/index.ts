@@ -268,44 +268,268 @@ export interface Notification {
 export type DemoRole =
   'Platform Admin' | 'Buyer' | 'Field Agent' | 'Farmer' | 'Cooperative' | 'Delivery Partner' | 'Super Admin'
 
-// --- Demand-to-contract matching ---
-// A farmer's request to supply (part of) an existing contract's remaining
-// volume. This is the interactive step the rest of the platform assumes has
-// already happened for the seeded demo contracts — creating one and having
-// it confirmed is what actually links a DemandRequest to a Farmer.
-export type MatchRequestStatus = 'Pending' | 'Confirmed' | 'Declined'
+// --- Contracts ---
+// Commitments for later, apart from the marketplace (what's ready now). A
+// buyer posts what they're looking to buy, or a farmer or cooperative what
+// they're looking to sell from a coming harvest; the other side offers for
+// part or all of it, and each accepted offer is its own contract between one
+// buyer and one supplier (apps/api apps/contracts mirrors this).
+export type PostSide = 'buy' | 'sell'
+export type ContractSide = 'buyer' | 'supplier'
+export type ContractUnit = 'kg' | 'tonne' | 'bag' | 'crate'
+/** '' is any grade. */
+export type ContractGrade = 'A' | 'B' | 'C' | ''
+export type SupplierKind = 'farmer' | 'cooperative'
+export type ContractPayment = 'cash' | 'mobile-money' | 'bank'
+export type SupplyStatus = 'offered' | 'signing' | 'active' | 'completed' | 'declined' | 'withdrawn' | 'cancelled'
 
-export interface MatchRequest {
+export interface ContractPost {
   id: string
-  contractId: string
-  demandRequestId: string
-  farmerId: string
-  proposedQuantityTonnes: number
-  message?: string
-  status: MatchRequestStatus
+  side: PostSide
+  ownerId: string
+  ownerName: string
+  ownerKind: 'buyer' | SupplierKind
+  /** A crop code from the setup options (any crop the API knows). */
+  cropId: string
+  quantity: number
+  unit: ContractUnit
+  grade: ContractGrade
+  /** What the poster has in mind; each offer names its own. */
+  pricePerUnit: number
+  currency: string
+  /** Buying: delivered by then. Selling: ready to deliver by then. YYYY-MM-DD. */
+  deliverBy: string
+  /** Buying: where to deliver. Selling: where the produce is. */
+  place: string
+  region: DemoRegion
+  note?: string
+  status: 'open' | 'closed'
   createdAt: string
-  decidedAt?: string
 }
 
-// --- Marketplace (surplus produce, farm inputs, farm residue) ---
-export type ListingCategory = 'Produce Surplus' | 'Farm Inputs' | 'Farm Residue'
+export interface ContractShare {
+  farmerId: string
+  farmerName: string
+  quantity: number
+}
+
+export interface ContractDelivery {
+  id: string
+  quantity: number
+  /** YYYY-MM-DD */
+  deliveredOn: string
+  note?: string
+  receivedAt?: string
+  paid?: { method: ContractPayment; on: string }
+  paymentConfirmedAt?: string
+}
+
+export interface SupplyEvent {
+  id: string
+  at: string
+  by: ContractSide
+  name: string
+  kind:
+    | 'offered'
+    | 'accepted'
+    | 'declined'
+    | 'withdrawn'
+    | 'signed'
+    | 'shares'
+    | 'delivered'
+    | 'received'
+    | 'paid'
+    | 'payment-confirmed'
+    | 'completed'
+    | 'cancelled'
+    | 'message'
+  text?: string
+}
+
+export interface SupplyContract {
+  id: string
+  postId?: string
+  /** The side that answered the post; the other side posted it. */
+  offeredBy: ContractSide
+  buyerId: string
+  buyerName: string
+  supplierId: string
+  supplierKind: SupplierKind
+  supplierName: string
+  // Its own copy of the terms, so it still reads right if the post changes.
+  /** A crop code from the setup options (any crop the API knows). */
+  cropId: string
+  unit: ContractUnit
+  grade: ContractGrade
+  currency: string
+  quantity: number
+  pricePerUnit: number
+  deliverBy: string
+  deliveryPlace: string
+  deliveryRegion: DemoRegion | ''
+  buyerSignedAt?: string
+  supplierSignedAt?: string
+  status: SupplyStatus
+  shares: ContractShare[]
+  deliveries: ContractDelivery[]
+  events: SupplyEvent[]
+  createdAt: string
+  updatedAt: string
+}
+
+// --- Transport jobs (the job board) ---
+// Whoever hands something over on an active contract, or an accepted order to
+// be delivered, posts a job with a fee; a delivery partner serving the pickup
+// region books it, picks it up and delivers it, and the receiver confirms.
+// The fee is paid outside AgriFlow (apps/api apps/logistics mirrors this).
+export type TransportStatus = 'open' | 'booked' | 'picked-up' | 'delivered' | 'confirmed' | 'cancelled'
+
+export interface TransportJob {
+  id: string
+  contractId?: string
+  orderId?: string
+  requesterId: string
+  requesterName: string
+  receiverId: string
+  receiverName: string
+  /** "Irish potatoes, 3 tonnes" */
+  load: string
+  fromRegion: DemoRegion | ''
+  fromPlace: string
+  toRegion: DemoRegion | ''
+  toPlace: string
+  /** YYYY-MM-DD */
+  pickupOn: string
+  fee: number
+  currency: string
+  note?: string
+  status: TransportStatus
+  partnerId?: string
+  partnerName?: string
+  bookedAt?: string
+  pickedUpAt?: string
+  deliveredAt?: string
+  confirmedAt?: string
+  cancelReason?: string
+  createdAt: string
+}
+
+// --- Marketplace ---
+// Anything sold outside a contract: produce, farm inputs, equipment (for sale
+// or hire) and farm residue. Everyone can browse; farmers and cooperatives
+// sell (staff too, for moderation); anyone else can say they're interested.
+export type ListingCategory = 'produce' | 'inputs' | 'equipment' | 'residue' | 'other'
 export type ListingStatus = 'Available' | 'Reserved' | 'Sold'
-export type ListingUnit = 'tonnes' | 'kg' | 'bags' | 'litres' | 'units'
+export type ListingUnit = 'kg' | 'tonne' | 'bag' | 'crate' | 'litre' | 'piece' | 'day'
+export type ListingSellerKind = 'farmer' | 'cooperative' | 'staff'
+
+/** A photo or short video of what's for sale. The first is the cover. */
+export interface ListingMedia {
+  kind: 'image' | 'video'
+  src: string
+  /** Sized copies for <img srcSet>, for the demo's own photos. */
+  srcSet?: string
+  focus?: string
+  alt: string
+}
 
 export interface MarketplaceListing {
   id: string
   category: ListingCategory
+  /** For 'other': what it is, in the seller's words (honey, animal feed…). */
+  otherKind?: string
   title: string
   description: string
-  sellerId: string // a Farmer id, or 'platform' for admin/vendor-posted input listings
+  sellerId: string
   sellerName: string
-  cropId?: CropId
+  sellerKind: ListingSellerKind
+  /** A crop code from the setup options (crops list), when it's about a crop. */
+  cropId?: string
+  grade?: 'A' | 'B' | 'C'
   quantity: number
   unit: ListingUnit
+  /** In `currency`'s main unit (e.g. RWF). */
   pricePerUnit: number
-  location: string
+  currency: string
+  negotiable: boolean
+  /** Equipment: hired by the day instead of sold. */
+  forHire?: boolean
+  region: DemoRegion
+  district: string
+  /** YYYY-MM-DD; empty for now. */
+  availableFrom?: string
+  media: ListingMedia[]
   status: ListingStatus
   postedAt: string
+}
+
+/** Someone telling a seller they'd like (some of) a listing. */
+export interface ListingInterest {
+  id: string
+  listingId: string
+  name: string
+  role: DemoRole
+  quantity?: number
+  message: string
+  createdAt: string
+}
+
+// --- Marketplace orders ---
+// A buyer's order for (some of) a listing. The seller accepts, counters or
+// declines; accepting sets the quantity aside. Payment happens outside the
+// app for now (cash or mobile money), and the seller marks it received.
+export type OrderStatus = 'Placed' | 'Countered' | 'Accepted' | 'Completed' | 'Declined' | 'Cancelled'
+export type OrderHandover = 'collect' | 'deliver'
+export type OrderPayment = 'cash' | 'mobile-money'
+export type OrderSide = 'buyer' | 'seller'
+
+export interface OrderTerms {
+  quantity: number
+  pricePerUnit: number
+}
+
+/** A line in the order's timeline: something that happened, or a message. */
+export interface OrderEvent {
+  id: string
+  /** ISO date and time. */
+  at: string
+  by: OrderSide
+  name: string
+  kind:
+    'placed' | 'countered' | 'accepted' | 'declined' | 'cancelled' | 'handed-over' | 'paid' | 'completed' | 'message'
+  text?: string
+}
+
+export interface MarketOrder {
+  id: string
+  listingId: string
+  // A copy of the listing's details, so the order still reads right if the
+  // listing changes or is taken down.
+  listingTitle: string
+  unit: ListingUnit
+  currency: string
+  forHire: boolean
+  sellerId: string
+  sellerName: string
+  buyerId: string
+  buyerName: string
+  buyerRole: DemoRole
+  /** The terms asked for, then agreed. */
+  quantity: number
+  pricePerUnit: number
+  /** Equipment for hire: for how many days. */
+  days?: number
+  /** The seller's counter-offer, while the order is Countered. */
+  counter?: OrderTerms
+  handover: OrderHandover
+  /** YYYY-MM-DD, when the buyer would like it. */
+  handoverOn?: string
+  handedOver: boolean
+  paid?: { method: OrderPayment; on: string }
+  status: OrderStatus
+  createdAt: string
+  updatedAt: string
+  events: OrderEvent[]
 }
 
 // --- Delivery coordination ---
@@ -341,14 +565,4 @@ export interface DeliveryJob {
   partnerId?: string
   fee: number
   commission: number
-}
-
-// --- In-app messaging (per contract) ---
-export interface ChatMessage {
-  id: string
-  contractId: string
-  senderRole: DemoRole
-  senderName: string
-  text: string
-  sentAt: string
 }

@@ -9,7 +9,7 @@ import { Message } from '@/components/message'
 import { Text } from '@/components/text'
 import { TextField } from '@/components/text-field'
 import { useI18n, type MessageKey, type Translate } from '@/i18n'
-import type { RoleDetails, SelfServeRole, SetupOptions } from '@/onboarding'
+import type { Profile, RoleDetails, SelfServeRole, SetupOptions } from '@/onboarding'
 import { space } from '@/theme'
 
 type Draft = Record<string, unknown>
@@ -50,6 +50,20 @@ const REQUIRED: Record<SelfServeRole, string[]> = {
   cooperative: ['name', 'region'],
 }
 
+/** This role's fields, empty or from the saved profile. */
+export function startingDetails(role: SelfServeRole, initial?: Profile): Draft {
+  const start: Draft = { ...EMPTY[role] }
+  const saved = initial as Draft | undefined
+  for (const key of Object.keys(start)) {
+    const value = saved?.[key]
+    if (value !== undefined && value !== null) start[key] = value
+  }
+  // A farmer's cooperative on AgriFlow comes back as an object.
+  const joined = (saved?.cooperative as { id: number } | null | undefined) ?? null
+  if (role === 'farmer' && joined) start.cooperative_id = joined.id
+  return start
+}
+
 function errorMessage(error: unknown, t: Translate): string {
   if (error instanceof OfflineError) return t('common.offline')
   if (error instanceof ApiError) return error.message
@@ -63,6 +77,7 @@ function errorMessage(error: unknown, t: Translate): string {
 export function RoleDetailsForm<R extends SelfServeRole>({
   role,
   options,
+  initial,
   submitLabel,
   onSubmit,
   secondary,
@@ -70,6 +85,8 @@ export function RoleDetailsForm<R extends SelfServeRole>({
 }: {
   role: R
   options: SetupOptions
+  /** The saved details, when editing them (a profile also carries its status and dates, which aren't sent back). */
+  initial?: Profile
   submitLabel: string
   onSubmit: (details: RoleDetails[R]) => Promise<void>
   /** E.g. a Back button, under the submit button. */
@@ -78,14 +95,16 @@ export function RoleDetailsForm<R extends SelfServeRole>({
   fixedCooperative?: string
 }) {
   const { t } = useI18n()
-  const [details, setDetails] = useState<Draft>(() => ({ ...EMPTY[role] }))
+  const [details, setDetails] = useState<Draft>(() => startingDetails(role, initial))
   const [errors, setErrors] = useState<FieldErrors>({})
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // A farmer whose cooperative isn't on AgriFlow types its name.
-  const [notListed, setNotListed] = useState(false)
+  const [notListed, setNotListed] = useState(() => details.cooperative_id == null && !!details.cooperative_name)
   // Where a delivery partner works, typed where the country has no list.
-  const [typedRegions, setTypedRegions] = useState('')
+  const [typedRegions, setTypedRegions] = useState(() =>
+    ((details.service_regions as string[] | undefined) ?? []).join(', '),
+  )
 
   const set = (changes: Draft) => setDetails((current) => ({ ...current, ...changes }))
   const d = details

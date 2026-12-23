@@ -118,16 +118,18 @@ phone number (optional), and agreeing to the terms and privacy notice.
 
 ## Accounts set up for farmers (`/api/v1/network/assisted-farmers/`)
 
-Many farmers have no smartphone. A cooperative's manager, or a field agent (staff role `field_agent`, anywhere in
-their country), sets the account up with them; the account records who manages it (`User.managed_by`) until the
+Many farmers have no smartphone. A cooperative's manager, or a field agent (staff role `field_agent`), sets the
+account up with them. Staff assign field agents their regions in `/admin` (Field agent areas, from the country's
+list of provinces); an agent sets up farmers only there, or anywhere in their country with none assigned. The
+account records who manages it (`User.managed_by`) until the
 farmer signs in with their own phone number, which hands it over. A managed account may have no phone or email
 yet.
 
 | Endpoint | What it does |
 | --- | --- |
-| `GET assisted-farmers/` | The farmers this person set up and still manages, and `photo_uploads` (whether form photos can be stored here). 403 for anyone else. |
+| `GET assisted-farmers/` | The farmers this person set up and still manages, `photo_uploads` (whether form photos can be stored here) and `areas` (a field agent's regions; empty for anywhere). 403 for anyone else. |
 | `POST assisted-farmers/consent-code/` | `{phone_number}`: texts the farmer a code to read out (`debug_code` only with DEBUG). |
-| `POST assisted-farmers/` | `{display_name, phone_number?, personal, farm, cooperative_id?, consent_method, consent_code? / signed_paper_form?}`: sets up the account, private details, farm and agreement in one go (the same rules as signing up). A manager's farmers join their cooperative, confirmed; a field agent picks one or none. |
+| `POST assisted-farmers/` | `{display_name, phone_number?, personal, farm, cooperative_id?, consent_method, consent_code? / signed_paper_form?, request_key?}`: sets up the account, private details, farm and agreement in one go (the same rules as signing up). `request_key` is a UUID the app makes once per form: the same form sent again (a double tap, a retry) returns the account it already set up instead of another. A manager's farmers join their cooperative, confirmed; a field agent picks one or none. |
 | `POST assisted-farmers/<id>/phone/` | Adds a phone number to a managed account without one. |
 | `POST assisted-farmers/<id>/consent-form/` | Multipart `form_photo`: a photo (or PDF, up to 5 MB) of the signed paper form. Only where `CONSENT_PHOTO_UPLOADS` is on: locally (saved under `apps/api/media/`, never served publicly; staff open it in `/admin`), off on deployed servers until file storage is chosen. |
 
@@ -150,6 +152,69 @@ country's seasons, or growing out of season, fit.
 | `POST production/cooperative/members/<membership_id>/harvests/` | The manager records a harvest for a confirmed member (404 for anyone else). |
 
 Reference photos of each grade come once there's file storage.
+
+## Marketplace (`/api/v1/market/`)
+
+Anything sold outside a contract: `produce`, `inputs`, `equipment` (for sale by the `piece`, or `for_hire` by the
+`day`), `residue`, or `other` (with `other_kind`, what it is in the seller's words). Everyone signed in browses
+listings **in their own country**; farmers and cooperatives post (a manager sells as the cooperative); its seller
+or staff change or delete one. Prices are `price_per_unit` in the seller's country's currency (`currency`, set by
+the API). Region and district default to the seller's profile and must come from the country's list.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET market/listings/` | `?category=&crop=&region=&search=&sort=newest\|price-low\|price-high&include_sold=1&mine=1`. Returns `listings` (up to 200), `counts` by category with the other filters (for the tabs) and `can_sell`. Sold ones are hidden unless asked for. |
+| `POST market/listings/` | A farmer or cooperative lists something (403 for anyone else). Units must fit the category, produce and residue need a `crop`, only produce has a `grade`. |
+| `GET`/`PATCH`/`DELETE market/listings/<id>/` | One listing, with `media`, `is_mine`, `interest_count` and the viewer's own `my_interest`. `PATCH` (e.g. `status`: `available`, `reserved`, `sold`) and `DELETE` for its seller or staff. |
+| `POST market/listings/<id>/media/` | Multipart `file`: a photo (JPEG, PNG, WebP, HEIC; up to 10 MB, 8 per listing) or one video (MP4, MOV, WebM; up to 50 MB). The apps shrink photos to 1600 px first, so most are ~300 KB. |
+| `PUT market/listings/<id>/media/order/` | `{order: [ids]}`: the first is the cover. `DELETE market/listings/<id>/media/<media_id>/` removes one. |
+| `GET`/`POST market/listings/<id>/interest/` | `POST {quantity?, message?}`: tells the seller you're interested (again updates it; not on your own or a sold listing). `GET`: everyone interested, for the seller only. |
+| `GET market/orders/` | The viewer's orders (`?side=buying\|selling`, both by default), the ones waiting on them first, and `can_sell`. Each has `side` (the viewer's), `turn` (whose move: `buyer`, `seller` or none), `total`, `counter` while countered, `paid`, and `events` (the timeline and messages). |
+| `POST market/orders/` | `{listing, quantity, price_per_unit?, days?, handover: collect\|deliver, handover_on?, note?}`. Only on available listings, not your own, one open order per buyer per listing, no more than is listed; `price_per_unit` is an offer on negotiable listings (others are at the listed price); `days` for hired equipment. |
+| `GET market/orders/<id>/` | One order, for its buyer, its seller or staff (404 for anyone else). It keeps a copy of the listing's title, unit and currency, so it reads right after the listing changes or is taken down. |
+| `POST market/orders/<id>/actions/` | `{action, ...}`. The seller answers a new order: `accept`, `counter` (`quantity`, `price_per_unit`, `text?`) or `decline` (`text?`); the buyer `accept`s a counter-offer. Accepting takes the quantity off the listing (sold at nothing left; not for hire). `cancel` (`text?`): the buyer before it's accepted, either side after, until it's handed over (the quantity goes back). The seller then marks `hand-over` and `paid` (`method`: `cash`, `mobile-money`), which completes it. `message` (`text`) any time. 400 when it isn't that side's step now; 403 for staff. Deleting a listing cancels its orders not yet accepted. |
+
+Photos and videos are saved under `media/listings/` with random names and are public to anyone with the link.
+`LISTING_MEDIA_UPLOADS` switches uploads on: on locally (Django serves `media/listings/` only, never the
+consent-form photos), off on deployed servers until file storage is chosen, where listings are saved without
+photos and the apps say so.
+
+## Contracts (`/api/v1/contracts/`)
+
+Contracts are commitments for later; the marketplace is for produce that's ready now. Either side starts one with a
+**post**: a buyer posts what they're **looking to buy** (`side: buy`), or a farmer or cooperative what they're
+**looking to sell** from a coming harvest (`side: sell`). The other side in that country answers with offers for part
+or all of it, and each offer the poster accepts is its **own contract** between one buyer and one supplier.
+Accepting is the poster's signature, and the contract starts when whoever offered signs too (both send
+`agree: true`). Agreed contracts (`signing`, `active`, `completed`) count towards the post's `taken`; offers never
+add up to more than it, even when two are accepted at the same moment (the post's row is locked while it's
+checked). Money is `price_per_unit` in the country's currency; AgriFlow doesn't move money yet, so payments are
+marked.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET contracts/posts/` | Open posts in the viewer's country (`?side=buy\|sell`, `?crop=`), or `?mine=1` the viewer's own. Each has `side`, `owner_name`, `owner_kind` (`buyer`, `farmer`, `cooperative`), `taken`, `my_contract` (the viewer's open offer or contract on it) and, for its owner, `offers_waiting`. Also `can_buy` and `can_sell`. |
+| `POST contracts/posts/` | `{side: buy\|sell, crop, quantity, unit: kg\|tonne\|bag\|crate, grade?: A\|B\|C, price_per_unit, deliver_by, place, region?, note?, supplier_kind?}`. Buyers post to buy (`place` is where to deliver); farmers and cooperatives post to sell (`place` is where the produce is; `deliver_by` when it can be delivered by). 403 for the wrong role. Region defaults to the poster's. |
+| `GET`/`PATCH contracts/posts/<id>/` | One post; its owner also gets its `contracts`. `PATCH {status: closed}` (the owner) stops offers, and declines those still waiting. |
+| `GET contracts/` | The viewer's offers and contracts (`?side=buying\|supplying\|member`), waiting on them first. Each has `offered_by`, `side` (`buyer`, `supplier` or `member`), `turn`, `value`, `delivered`, `received`, `shares`, `deliveries` (each with `amount` and its payment) and `events`. |
+| `POST contracts/` | An offer on someone else's post: `{post, quantity, price_per_unit?, deliver_by?, delivery_place?, supplier_kind?, note?}` (the post's price and date when left out). Farmers and cooperatives answer posts to buy; buyers answer posts to sell, and give `delivery_place`. One open offer per person per post. |
+| `GET contracts/<id>/` | One contract, for its buyer, its supplier, a cooperative member with a share (who sees only their own share) or staff; 404 for anyone else. A cooperative supplier also gets `members`, its confirmed members. |
+| `POST contracts/<id>/actions/` | `{action, ...}`. Whoever posted `accept`s (`agree`) or `decline`s an offer; whoever offered `withdraw`s until signing, or `sign`s (`agree`). A cooperative sets `shares` (`[{farmer, quantity}]`, confirmed members only, no more than the contract). On an active contract the supplier records `deliver` (`quantity`, `delivered_on`, `note?`; no more than is left); the buyer marks each `receive` and `paid` (`delivery`, `method`: `cash`, `mobile-money`, `bank`); the supplier `confirm-payment`s. Everything received and confirmed paid completes it. `cancel` (`text`, the reason) by either side before anything is delivered; `message` (`text`) any time. 400 when it isn't that side's step; 403 for members and staff. |
+
+## Deliveries (`/api/v1/deliveries/`)
+
+Transport on an open job board. The buyer or supplier on an active contract, or the buyer or seller on an
+accepted marketplace order with `handover: deliver`, asks for it and offers a `fee` (paid outside AgriFlow).
+Delivery partners see open jobs picked up in their `service_regions` (anywhere in their country if they haven't
+said) and book one; the first to book gets it (the job's row is locked, so a second tap at the same moment is
+told it's taken). Once booked, the people on it see each other's phone numbers.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET deliveries/jobs/` | `jobs`: the viewer's (asked for, receiving or booked). For delivery partners, `board`: open jobs they can book, from today on, soonest first. Also `is_partner`. |
+| `POST deliveries/jobs/` | `{contract\|order, pickup_on, fee, from_region?, from_place?, to_region?, to_place?, note?}`. The load and places come from the contract or order (from the supplier's or listing's place; to the contract's delivery place or the buyer's region). One active job at a time per contract or order. |
+| `GET deliveries/jobs/<id>/` | One job, with `role` (`requester`, `receiver`, `partner`, or none for a driver looking at the board) and `phones`. |
+| `POST deliveries/jobs/<id>/actions/` | `{action, text?}`. The driver `book`s, `release`s it (within 30 minutes of booking, or up to 7 days before pickup: `release_until`, `can_release`), marks `picked-up` and `delivered`; the receiver `confirm`s it arrived; whoever asked can `cancel` until pickup (with `text`, the reason, once booked). |
 
 ## Demo requests (`/api/v1/leads/`)
 

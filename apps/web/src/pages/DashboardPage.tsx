@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 import { useSession } from '@/context/SessionContext'
 import { usePlatformData } from '@/context/PlatformDataContext'
-import { PageHeader, Card, StatCard, Button, RiskBadge, Badge } from '@/components/ui'
+import { PageHeader, Card, StatCard, Button, RiskBadge } from '@/components/ui'
 import { SupplyDemandChart } from '@/components/charts/SupplyDemandChart'
 import {
   dashboardMetrics,
@@ -41,17 +41,18 @@ import {
   currentFarmer,
   currentCooperative,
   currentDeliveryPartner,
-  myDeliveryJobs,
 } from '@/lib/scope'
 import { isAdminRole } from '@/lib/permissions'
-import { rankJobsForPartner } from '@/lib/deliveryScore'
-import { formatPlace } from '@/lib/places'
 import { OpenOpportunities } from '@/components/contract/OpenOpportunities'
+import { nextStep, sideOf as contractSideOf, turnOf } from '@/lib/contracts'
+import { board } from '@/lib/transport'
 import { aiService } from '@/services/ai'
 import type { SupplyRiskSummary } from '@/services/ai'
 import { formatMoney, formatMoneyFull, formatTonnes } from '@/lib/format'
 import { formatDate, formatShortDate } from '@/lib/date'
 import type { RiskLevel } from '@/types'
+
+const today = () => new Date().toISOString().slice(0, 10)
 
 const NOTIF_ICON = { info: ClipboardX, warning: CloudRain, risk: TriangleAlert } as const
 const SUBTITLE = {
@@ -83,8 +84,8 @@ export function DashboardPage() {
     contracts: liveContracts,
     productionCycles: liveProductionCycles,
     harvestForecasts: liveHarvestForecasts,
-    matchRequests,
-    deliveryJobs,
+    supplyContracts,
+    transportJobs,
   } = usePlatformData()
 
   const contracts = useMemo(() => scopedContracts(session, liveContracts), [session, liveContracts])
@@ -110,70 +111,59 @@ export function DashboardPage() {
   const myPartner = useMemo(() => currentDeliveryPartner(session), [session])
   const myCooperative = useMemo(() => currentCooperative(session), [session])
 
-  const canManageMatches = isAdminRole(role) || role === 'Buyer'
-  const pendingMatches = useMemo(() => {
-    if (!canManageMatches) return []
-    const contractIds = new Set(contracts.map((c) => c.id))
-    return matchRequests.filter((m) => m.status === 'Pending' && contractIds.has(m.contractId))
-  }, [canManageMatches, contracts, matchRequests])
+  // Contracts and offers waiting on the signed-in side.
+  const waitingOnMe = useMemo(
+    () =>
+      supplyContracts.filter((c) => {
+        const side = contractSideOf(c, session)
+        return (side === 'buyer' || side === 'supplier') && turnOf(c) === side
+      }),
+    [supplyContracts, session],
+  )
 
   const harvests = upcomingHarvests(60, harvestForecasts).slice(0, 6)
 
   if (role === 'Delivery Partner' && myPartner) {
-    const mine = myDeliveryJobs(session, deliveryJobs)
-    const available = deliveryJobs.filter((j) => j.status === 'Unassigned')
-    const rankedAvailable = rankJobsForPartner(myPartner, available).slice(0, 4)
-    const earned = mine.filter((j) => j.status === 'Delivered').reduce((s, j) => s + j.fee, 0)
+    const open = board(session, transportJobs, today())
+    const mine = transportJobs.filter((j) => j.partnerId === myPartner.id)
+    const onTheGo = mine.filter((j) => j.status === 'booked' || j.status === 'picked-up' || j.status === 'delivered')
+    const done = mine.filter((j) => j.status === 'confirmed')
+    const earned = done.reduce((s, j) => s + j.fee, 0)
 
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title={`Good morning, ${session?.name ?? 'there'}`} subtitle={SUBTITLE[role]} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            label="Available Jobs"
-            value={String(available.length)}
-            icon={Truck}
-            hint="Open to book, network-wide"
-          />
-          <StatCard
-            label="My Active Jobs"
-            value={String(mine.filter((j) => j.status !== 'Delivered').length)}
-            icon={Truck}
-          />
-          <StatCard
-            label="Completed Deliveries"
-            value={String(mine.filter((j) => j.status === 'Delivered').length)}
-            icon={Truck}
-          />
-          <StatCard label="Fees Earned" value={formatMoneyFull(earned)} icon={Star} hint="From completed deliveries" />
+          <StatCard label="Open for you" value={String(open.length)} icon={Truck} hint="Picked up in your regions" />
+          <StatCard label="Your jobs on the go" value={String(onTheGo.length)} icon={Truck} />
+          <StatCard label="Delivered" value={String(done.length)} icon={Truck} hint="Confirmed by the receiver" />
+          <StatCard label="Fees earned" value={formatMoneyFull(earned)} icon={Star} hint="From delivered jobs" />
         </div>
 
         <Card padded={false}>
           <div className="flex items-center justify-between px-6 pt-6">
             <div>
-              <h3 className="font-display text-base font-semibold text-ink-900">Best-Matched Open Jobs</h3>
-              <p className="text-xs text-ink-600">Ranked for {myPartner.name}'s regions and vehicle</p>
+              <h3 className="font-display text-base font-semibold text-ink-900">Open jobs in your regions</h3>
+              <p className="text-xs text-ink-600">The soonest pickups first</p>
             </div>
             <Link to="/delivery" className="text-xs font-medium text-primary-700 hover:text-primary-800">
               Open Job Board
             </Link>
           </div>
           <div className="mt-4 flex flex-col divide-y divide-ink-50 px-6 pb-6">
-            {rankedAvailable.map(({ job, regionMatch }) => (
+            {open.slice(0, 4).map((job) => (
               <div key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                 <div>
-                  <p className="text-sm font-medium text-ink-800">
-                    {cropById(job.cropId)?.name} · {formatTonnes(job.quantityTonnes)}
-                  </p>
+                  <p className="text-sm font-medium text-ink-800">{job.load}</p>
                   <p className="text-xs text-ink-500">
-                    {formatPlace(job.from)} → {formatPlace(job.to)} · {formatDate(job.scheduledDate)}
+                    {job.fromPlace} → {job.toPlace || job.toRegion} · {formatDate(job.pickupOn)}
                   </p>
                 </div>
-                {regionMatch && <Badge tone="good">Good match</Badge>}
+                <span className="text-sm font-medium text-ink-800">{formatMoneyFull(job.fee, job.currency)}</span>
               </div>
             ))}
-            {rankedAvailable.length === 0 && <p className="py-3 text-sm text-ink-500">No open jobs right now.</p>}
+            {open.length === 0 && <p className="py-3 text-sm text-ink-500">No open jobs right now.</p>}
           </div>
         </Card>
       </div>
@@ -373,7 +363,7 @@ export function DashboardPage() {
             </Card>
           )}
 
-          {role === 'Farmer' && me && <OpenOpportunities farmerId={me.id} />}
+          {(role === 'Farmer' || role === 'Cooperative') && <OpenOpportunities />}
 
           {(role === 'Field Agent' || role === 'Cooperative') && (
             <Card padded={false}>
@@ -468,23 +458,24 @@ export function DashboardPage() {
         </div>
 
         <div className="flex flex-col gap-6">
-          {pendingMatches.length > 0 && (
+          {waitingOnMe.length > 0 && (
             <Card className="border-status-warn-bg bg-status-warn-bg/40">
               <div className="flex items-center gap-2">
-                <UserPlus className="h-4 w-4 text-status-warn" />
-                <h3 className="font-display text-sm font-semibold text-ink-900">Farmer Supply Requests</h3>
+                <UserPlus className="h-4 w-4 text-status-warn" aria-hidden />
+                <h3 className="font-display text-sm font-semibold text-ink-900">Contracts waiting on you</h3>
               </div>
               <p className="mt-1 text-xs text-ink-600">
-                {pendingMatches.length} request{pendingMatches.length === 1 ? '' : 's'} waiting for review.
+                {waitingOnMe.length} contract{waitingOnMe.length === 1 ? '' : 's'} or offer
+                {waitingOnMe.length === 1 ? '' : 's'} to answer.
               </p>
               <div className="mt-3 flex flex-col gap-1.5">
-                {[...new Set(pendingMatches.map((m) => m.contractId))].slice(0, 3).map((contractId) => (
+                {waitingOnMe.slice(0, 3).map((c) => (
                   <Link
-                    key={contractId}
-                    to={`/contracts/${contractId}`}
+                    key={c.id}
+                    to={`/contracts/${c.id}`}
                     className="text-xs font-medium text-primary-700 hover:text-primary-800"
                   >
-                    Review {contractId} →
+                    {c.id}: {nextStep(c)} →
                   </Link>
                 ))}
               </div>

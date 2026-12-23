@@ -1,12 +1,17 @@
+from django import forms
 from django.contrib import admin
+
+from apps.identity.models import Role
 
 from .models import (
     BuyerProfile,
     CooperativeProfile,
     DeliveryPartnerProfile,
     FarmerProfile,
+    FieldAgentArea,
     Membership,
 )
+from .options import places_for
 
 
 class ProfileAdmin(admin.ModelAdmin):
@@ -60,3 +65,35 @@ class MembershipAdmin(admin.ModelAdmin):
         "farmer__user__display_name",
         "farmer__user__phone_number",
     ]
+
+
+class FieldAgentAreaForm(forms.ModelForm):
+    class Meta:
+        model = FieldAgentArea
+        fields = ["agent", "region"]
+
+    def clean(self):
+        cleaned = super().clean()
+        agent, region = cleaned.get("agent"), cleaned.get("region")
+        if agent is None or not region:
+            return cleaned
+        if not agent.roles.filter(slug=Role.FIELD_AGENT).exists():
+            self.add_error("agent", "Give this account the Field agent role first.")
+        # Where the country has a list of regions, the name must be one of them.
+        places = places_for(agent.country)
+        if places is not None and region not in {p["name"] for p in places}:
+            names = ", ".join(p["name"] for p in places)
+            self.add_error("region", f"Choose one of the regions in {agent.country}: {names}.")
+        return cleaned
+
+
+@admin.register(FieldAgentArea)
+class FieldAgentAreaAdmin(admin.ModelAdmin):
+    """Staff assign field agents their regions. An agent with none covers their whole country."""
+
+    form = FieldAgentAreaForm
+    list_display = ["agent", "region", "assigned_at"]
+    list_filter = ["region"]
+    list_select_related = ["agent"]
+    raw_id_fields = ["agent"]
+    search_fields = ["agent__phone_number", "agent__email", "agent__display_name", "region"]
