@@ -420,6 +420,10 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Fixed
 
+- **Marketing site footer year**: the © year was worked out when the site was built, so the deployed pages
+  still said 2026 on 1 January 2027. The browser now fills in the current year when the page loads; the built
+  year stays only for visitors without JavaScript.
+
 - Expo app: tick boxes in a row (the marketplace's "Show sold" and "My listings") showed as tall empty boxes
   with no label; long pick lists other than countries (crops) said "Search countries".
 - Setting up a farmer's account could make two: a double tap, or trying again after a slow reply or a failed
