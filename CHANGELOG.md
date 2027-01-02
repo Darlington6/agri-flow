@@ -453,6 +453,8 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Fixed
 
+- Web app: errors from Vercel's toolbar, which Vercel adds to preview deployments such as staging, no longer
+  reach Sentry (its feedback script failing to read storage was reported as ours).
 - Web app: a tab left open across a release no longer reports a false error while it reloads onto the new
   one (Sentry's "reading 'LoginPage'"): the page keeps loading until the reload lands. A build file a newer
   release removed now answers with a 404 instead of the app's page, and build files (named after their
