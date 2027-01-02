@@ -154,7 +154,7 @@ export function SignIn({ googleError }: { googleError?: 'stale' | 'failed' | nul
   }, [step])
 
   return (
-    <Screen centered backdrop glow="still" header={<BackLink label={t('signIn.back')} onPress={back} />}>
+    <Screen centered header={<BackLink label={t('signIn.back')} onPress={back} />}>
       <Text variant="title" style={styles.center}>
         {t('signIn.title')}
       </Text>

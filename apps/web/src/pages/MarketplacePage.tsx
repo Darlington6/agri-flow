@@ -44,6 +44,11 @@ export function MarketplacePage() {
     filters.includeSold,
     mine,
   ].filter(Boolean).length
+  // Clears what the Filters panel sets; the search and category stay.
+  const clearPanel = () => {
+    setFilters((prev) => ({ ...NO_FILTERS, search: prev.search, category: prev.category }))
+    setMine(false)
+  }
   const active = CATEGORIES.find((c) => c.key === filters.category)
   const tabs: { key: ListingCategory | 'all'; label: string; icon: typeof Store }[] = [
     { key: 'all', label: 'All', icon: LayoutGrid },
@@ -192,6 +197,15 @@ export function MarketplacePage() {
                 />
                 My listings
               </label>
+            )}
+            {activeFilters > 0 && (
+              <button
+                type="button"
+                className={`${buttonClasses('ghost', 'sm')} col-span-2 justify-self-start sm:ml-auto`}
+                onClick={clearPanel}
+              >
+                Clear filters
+              </button>
             )}
           </div>
         )}

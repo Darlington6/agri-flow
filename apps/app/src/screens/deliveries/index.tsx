@@ -8,9 +8,11 @@ import { Button } from '@/components/button'
 import { Message } from '@/components/message'
 import { Screen } from '@/components/screen'
 import { Text } from '@/components/text'
+import { TopBar } from '@/components/top-bar'
 import { ACTIVE_JOB, type Job, type JobAction } from '@/contracts/types'
 import { useI18n } from '@/i18n'
 import { radius, space, usePalette } from '@/theme'
+import { useIsTabRoot } from '@/navigation/use-tabs'
 
 import { messageFor } from '../harvests/parts'
 import { dateText } from '../marketplace/format'
@@ -26,6 +28,7 @@ type Tab = 'board' | 'mine'
  */
 export function Deliveries() {
   const { t } = useI18n()
+  const tabRoot = useIsTabRoot()
   const palette = usePalette()
   const [data, setData] = useState<{ is_partner: boolean; board: Job[]; jobs: Job[] } | null>(null)
   const [tab, setTab] = useState<Tab>('board')
@@ -78,7 +81,7 @@ export function Deliveries() {
   const ordered = [...shown].sort((a, b) => Number(isDone(a)) - Number(isDone(b)))
 
   return (
-    <Screen wide header={<BackLink label={t('common.back')} onPress={back} />}>
+    <Screen wide header={tabRoot ? <TopBar /> : <BackLink label={t('common.back')} onPress={back} />}>
       <Text variant="title">{t('jobs.title')}</Text>
       <Text color="muted">{t(partner ? 'jobs.subtitlePartner' : 'jobs.subtitle')}</Text>
 

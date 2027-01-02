@@ -13,6 +13,8 @@ jest.mock('@/lib/secure-storage', () => jest.requireActual('@/test/fake-api').se
 jest.mock('@/lib/config', () => ({ API_URL: 'http://api.test' }))
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  // Opened from Home, not as a tab's first screen: it keeps its Back link.
+  useSegments: () => ['(tabs)', '(home)', 'orders'],
 }))
 jest.mock('expo-image', () => ({ Image: () => null }))
 jest.mock('expo-video', () => ({ useVideoPlayer: () => ({}), VideoView: () => null }))
@@ -115,7 +117,7 @@ describe('the marketplace', () => {
     expect(await screen.findByText('Irish potatoes, grade A: 1.2 tonnes')).toBeOnTheScreen()
     expect(screen.getByText(/RWF 380,000 \/ tonne/)).toBeOnTheScreen()
     expect(screen.getByText('1.2 tonnes available')).toBeOnTheScreen()
-    expect(screen.getByText('1 photo')).toBeOnTheScreen()
+    expect(screen.getByLabelText('1 photo')).toBeOnTheScreen()
     // Buyers browse; they don't sell.
     expect(screen.queryByRole('button', { name: 'New listing' })).toBeNull()
 
@@ -134,6 +136,34 @@ describe('the marketplace', () => {
         true,
       ),
     )
+
+    // Clear filters, in the panel, turns its filters off but keeps the category.
+    await fireEvent.press(screen.getByRole('button', { name: 'Filters, 1 on' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
+    expect(screen.getByText(/Tools and machines/)).toBeOnTheScreen()
+  }, 30_000)
+
+  it('offers sellers a new listing, and a contract for a harvest that isn’t ready', async () => {
+    saveSession(USER)
+    fakeApi({
+      '/api/v1/auth/me/': () => ({ status: 200, body: USER }),
+      '/api/v1/network/options/': () => ({ status: 200, body: OPTIONS }),
+      '/api/v1/market/listings/': () => ({
+        status: 200,
+        body: { can_sell: true, counts: { all: 1, produce: 1 }, listings: [listing({ media: [] })] },
+      }),
+    })
+    await open(<Marketplace />)
+    await fireEvent.press(await screen.findByRole('button', { name: 'New listing' }))
+    expect(router.push).toHaveBeenCalledWith('/marketplace/new')
+    // No photo: the category's placeholder instead of a photo count.
+    expect(screen.getByText('No photo yet')).toBeOnTheScreen()
+    expect(screen.queryByLabelText('1 photo')).toBeNull()
+
+    await fireEvent.press(screen.getByRole('link', { name: 'Post it as a contract' }))
+    expect(router.push).toHaveBeenCalledWith('/contracts/posts/new?side=sell')
   }, 30_000)
 
   it('lets a buyer say they’re interested', async () => {

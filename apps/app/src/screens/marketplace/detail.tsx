@@ -14,7 +14,14 @@ import { Text } from '@/components/text'
 import { TextField } from '@/components/text-field'
 import { useI18n } from '@/i18n'
 import { formatMoney } from '@/market/listings'
-import type { Listing, ListingInterest, ListingMedia, ListingStatus, OrderHandover } from '@/market/types'
+import type {
+  Listing,
+  ListingCategory,
+  ListingInterest,
+  ListingMedia,
+  ListingStatus,
+  OrderHandover,
+} from '@/market/types'
 import { radius, space, usePalette } from '@/theme'
 
 import { messageFor } from '../harvests/parts'
@@ -53,7 +60,7 @@ function Body({ listing, onChange }: { listing: Listing; onChange: (listing: Lis
   return (
     <View style={styles.columns}>
       <View style={styles.gallery}>
-        <Gallery media={listing.media} title={listing.title} />
+        <Gallery media={listing.media} title={listing.title} category={listing.category} />
       </View>
       <View style={styles.side}>
         <View style={styles.badges}>
@@ -105,7 +112,7 @@ function Body({ listing, onChange }: { listing: Listing; onChange: (listing: Lis
   )
 }
 
-function Gallery({ media, title }: { media: ListingMedia[]; title: string }) {
+function Gallery({ media, title, category }: { media: ListingMedia[]; title: string; category: ListingCategory }) {
   const { t } = useI18n()
   const palette = usePalette()
   const [shown, setShown] = useState(0)
@@ -116,7 +123,7 @@ function Gallery({ media, title }: { media: ListingMedia[]; title: string }) {
         {current?.kind === 'video' ? (
           <Video key={current.url} url={current.url} />
         ) : (
-          <MediaTile item={current} label={title} />
+          <MediaTile item={current} label={title} category={category} />
         )}
       </View>
       {media.length > 1 ? (

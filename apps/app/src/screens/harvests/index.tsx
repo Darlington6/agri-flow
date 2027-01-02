@@ -10,6 +10,7 @@ import { Message } from '@/components/message'
 import { Screen } from '@/components/screen'
 import { Text } from '@/components/text'
 import { useI18n } from '@/i18n'
+import { useIsTabRoot } from '@/navigation/use-tabs'
 import type { Option, Profile } from '@/onboarding'
 import { formatKg, presetPeriod, type Period, type PeriodPreset } from '@/production/harvests'
 import { space } from '@/theme'
@@ -28,6 +29,8 @@ function cropsFirst(all: Option[], own: string[]): Option[] {
  */
 export function Harvests() {
   const { t } = useI18n()
+  // On a laptop the sidebar opens this page, and Back would lead nowhere new.
+  const sidebarPage = useIsTabRoot()
   const { user } = useAuth()
   const [profiles, setProfiles] = useState<Profile[] | null>(null)
   const [crops, setCrops] = useState<Option[]>([])
@@ -52,7 +55,7 @@ export function Harvests() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'))
 
   return (
-    <Screen backdrop glow="still" header={<BackLink label={t('common.back')} onPress={back} />}>
+    <Screen header={sidebarPage ? undefined : <BackLink label={t('common.back')} onPress={back} />}>
       <Text variant="title">{t('harvests.title')}</Text>
       {error ? (
         <Message tone="risk">{error}</Message>

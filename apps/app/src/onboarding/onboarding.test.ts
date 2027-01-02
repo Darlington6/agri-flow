@@ -1,4 +1,4 @@
-import { birthDate, firstStep, isMinor, shortName, stepsFor, whoCanReachYouKey } from '.'
+import { birthDate, firstStep, isMinor, shortName, startingNames, stepsFor, whoCanReachYouKey } from '.'
 
 describe('stepsFor', () => {
   it('asks a new account everything', () => {
@@ -45,6 +45,28 @@ describe('shortName', () => {
     expect(shortName('  Aline  Mukamana Uwase ')).toBe('Aline U.')
     expect(shortName('Aline')).toBe('Aline')
     expect(shortName('')).toBe('')
+  })
+})
+
+describe('startingNames', () => {
+  it('puts a name from Google in Full name and suggests the public one from it', () => {
+    expect(startingNames('', 'Aline Mukamana Uwase')).toEqual({
+      legalName: 'Aline Mukamana Uwase',
+      publicName: 'Aline U.',
+      publicNameEdited: false,
+    })
+  })
+
+  it('keeps names already given', () => {
+    expect(startingNames('Aline Uwase', 'Aline')).toEqual({
+      legalName: 'Aline Uwase',
+      publicName: 'Aline',
+      publicNameEdited: true,
+    })
+  })
+
+  it('starts empty, with the public name following the full one', () => {
+    expect(startingNames('', '')).toEqual({ legalName: '', publicName: '', publicNameEdited: false })
   })
 })
 

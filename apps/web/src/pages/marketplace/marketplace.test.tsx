@@ -70,6 +70,13 @@ describe('the marketplace', () => {
     await userEvent.click(toggle)
     expect(screen.queryByRole('checkbox', { name: 'Show sold' })).toBeNull()
     expect(toggle).toHaveAccessibleName('Filters, 2 on')
+
+    // Clear filters, in the panel, turns them all off at once.
+    await userEvent.click(toggle)
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(toggle).toHaveAccessibleName('Filters')
+    expect(screen.getByRole('checkbox', { name: 'Show sold' })).not.toBeChecked()
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
   })
 
   it('lets a buyer say they’re interested, with how much and a message', async () => {
