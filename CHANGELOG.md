@@ -453,6 +453,10 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Fixed
 
+- Web app: a tab left open across a release no longer reports a false error while it reloads onto the new
+  one (Sentry's "reading 'LoginPage'"): the page keeps loading until the reload lands. A build file a newer
+  release removed now answers with a 404 instead of the app's page, and build files (named after their
+  contents) are cached for a year, so returning visitors don't re-check each one.
 - **Marketing site footer year**: the © year was worked out when the site was built, so the deployed pages
   still said 2026 on 1 January 2027. The browser now fills in the current year when the page loads; the built
   year stays only for visitors without JavaScript.
