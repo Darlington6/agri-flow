@@ -67,7 +67,7 @@ nothing is downloaded). Each person gets five (`src/navigation/tabs.ts`): Home, 
 use most, and More. A farmer, buyer or admin has Market, Contracts and Orders; a cooperative Members, Market and
 Contracts; a delivery partner Jobs, Market and Orders; a field agent Farmers, Market and Orders. More opens the
 menu (`src/navigation/menu.tsx`) from the left: the web demo's sidebar (256px), each role's lines in the demo's
-order (`menuFor`), greyed with "Soon" where the app has no screen yet. More is a `disabled` native tab, so
+order (`menuFor`), greyed with "Soon" where the app has no screen yet. On iOS and Android a swipe to the right on a tab's first screen pulls it out and a swipe to the left closes it (`useMenuSwipe`, the rules in `src/navigation/menu-swipe.ts`; React Native's own touch handling, nothing added). More is a `disabled` native tab, so
 pressing it opens the menu instead of switching. Each tab's first screen has a top bar (`TopBar`): ☰ for the
 menu, notifications (`src/screens/notifications.tsx`, nothing sent yet) and the account as the person's first
 initial. From 1024px the web shows the menu as a see-through sidebar instead of the bottom bar and ☰, and pins the top bar across every screen, both over the glowing mark (drawn once by the layout, fixed to the window). Every tab is one

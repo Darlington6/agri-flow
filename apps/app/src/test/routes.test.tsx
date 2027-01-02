@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
 import { renderRouter } from 'expo-router/testing-library'
 
 import { fakeApi, saveSession, storage, USER } from '@/test/fake-api'
@@ -70,7 +70,8 @@ describe('routes', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toBeOnTheScreen()
     expect(screen.getByRole('link', { name: 'Help, Soon' })).toBeDisabled()
     await fireEvent.press(screen.getByRole('button', { name: 'Close the menu' }))
-    expect(screen.queryByRole('link', { name: 'Marketplace' })).toBeNull()
+    // It slides shut, then goes.
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Marketplace' })).toBeNull())
 
     await fireEvent.press(screen.getAllByRole('button', { name: 'Notifications' })[0])
     expect(await screen.findByText('Nothing yet')).toBeOnTheScreen()

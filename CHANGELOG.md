@@ -166,6 +166,10 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Added
 
+- **Expo app: swipe the menu open and shut** (iOS and Android). On each tab's first screen, a swipe to the right
+  from the left half of the screen pulls the menu out, following the finger; a swipe to the left closes it. ☰
+  and More still open it, and it now slides in rather than fading. Lists that scroll sideways keep their own
+  swipes, and further in the edge swipe still goes back. No new build needed.
 - **Expo app: tabs, a top bar and a menu** (iOS, Android and web). Signed in, the app is now a tab bar instead
   of buttons stacked on Home: the system's own on iOS (Liquid Glass on iOS 26, floating over the content) and
   Android (Material 3, every label showing), and on the web a bar along the bottom of a phone. Each person gets
