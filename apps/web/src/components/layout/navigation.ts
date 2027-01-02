@@ -1,7 +1,6 @@
 import {
   LayoutDashboard,
   ClipboardList,
-  Users,
   FileSignature,
   Sprout,
   Warehouse,
@@ -16,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { DemoRole } from '@/types'
+import { UsersThree } from './icons'
 import { navKeysForRole, type NavKey } from '@/lib/permissions'
 
 export interface NavItem {
@@ -28,7 +28,7 @@ export interface NavItem {
 export const primaryNav: NavItem[] = [
   { key: 'dashboard', label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
   { key: 'demand', label: 'Demand', to: '/buyers', icon: ClipboardList },
-  { key: 'farmers', label: 'Farmers', to: '/farmers', icon: Users },
+  { key: 'farmers', label: 'Farmers', to: '/farmers', icon: UsersThree },
   { key: 'contracts', label: 'Contracts', to: '/contracts', icon: FileSignature },
   { key: 'production', label: 'Production', to: '/production', icon: Sprout },
   { key: 'harvest', label: 'Harvest', to: '/harvest', icon: Warehouse },
@@ -56,4 +56,27 @@ export function navForRole(role: DemoRole): NavItem[] {
   return primaryNav
     .filter((item) => allowed.has(item.key))
     .map((item) => (overrides?.[item.key] ? { ...item, label: overrides[item.key]! } : item))
+}
+
+// On phones, a bar along the bottom (as in the Expo app): Home, the three
+// pages each role uses most, and More for everything else (the sidebar).
+const BOTTOM_NAV: Record<DemoRole, NavKey[]> = {
+  Farmer: ['dashboard', 'marketplace', 'contracts', 'orders'],
+  Buyer: ['dashboard', 'marketplace', 'contracts', 'orders'],
+  Cooperative: ['dashboard', 'farmers', 'marketplace', 'contracts'],
+  'Delivery Partner': ['dashboard', 'delivery', 'marketplace', 'orders'],
+  'Field Agent': ['dashboard', 'farmers', 'marketplace', 'orders'],
+  'Platform Admin': ['dashboard', 'marketplace', 'contracts', 'orders'],
+  'Super Admin': ['dashboard', 'marketplace', 'contracts', 'orders'],
+}
+
+// Shorter words where the bar is narrow.
+const SHORT_LABELS: Partial<Record<NavKey, string>> = { dashboard: 'Home', marketplace: 'Market', delivery: 'Jobs' }
+
+export function bottomNavForRole(role: DemoRole): NavItem[] {
+  const items = navForRole(role)
+  return BOTTOM_NAV[role]
+    .map((key) => items.find((item) => item.key === key))
+    .filter((item): item is NavItem => Boolean(item))
+    .map((item) => ({ ...item, label: SHORT_LABELS[item.key] ?? item.label }))
 }

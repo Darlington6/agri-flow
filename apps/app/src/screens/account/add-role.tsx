@@ -46,7 +46,7 @@ export function AddRole() {
   const back = () => (picked ? setPicked(null) : router.canGoBack() ? router.back() : router.replace('/account'))
 
   return (
-    <Screen backdrop glow="still" header={<BackLink label={t('common.back')} onPress={back} />}>
+    <Screen header={<BackLink label={t('common.back')} onPress={back} />}>
       <Text variant="title">{t('account.addRole.title')}</Text>
       {error ? (
         <>

@@ -54,7 +54,7 @@ const year = new Date().getUTCFullYear()
   <div class="border-t border-white/10">
     <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-sm text-sage-200 sm:px-6">
       <p>
-        © {year} {t.footer.rights}
+        © <span data-current-year>{year}</span> {t.footer.rights}
       </p>
       <ul class="flex gap-5">
         <li>
@@ -77,3 +77,8 @@ const year = new Date().getUTCFullYear()
     </div>
   </div>
 </footer>
+
+<script>
+  import { showCurrentYear } from '../lib/year'
+  showCurrentYear()
+</script>

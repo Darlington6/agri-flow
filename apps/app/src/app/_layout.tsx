@@ -78,16 +78,8 @@ function App() {
               <Stack.Screen name="welcome" />
             </Stack.Protected>
             <Stack.Protected guard={signedIn && !settingUp}>
-              <Stack.Screen name="home" />
-              <Stack.Screen name="members" />
-              <Stack.Screen name="harvests" />
-              <Stack.Screen name="set-up-farmers" />
-              <Stack.Screen name="account" />
-              <Stack.Screen name="add-role" />
-              <Stack.Screen name="marketplace" />
-              <Stack.Screen name="orders" />
-              <Stack.Screen name="contracts" />
-              <Stack.Screen name="deliveries" />
+              {/* The tabs, each with its own stack of screens. */}
+              <Stack.Screen name="(tabs)" />
             </Stack.Protected>
             <Stack.Screen name="auth/google" />
           </Stack>

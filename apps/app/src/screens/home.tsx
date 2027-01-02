@@ -8,20 +8,21 @@ import { Button } from '@/components/button'
 import { Message } from '@/components/message'
 import { Screen } from '@/components/screen'
 import { Text } from '@/components/text'
+import { TopBar } from '@/components/top-bar'
 import { useI18n } from '@/i18n'
 import { formatPhone } from '@/lib/phone'
 import { COMING, type Profile } from '@/onboarding'
 import { radius, space, usePalette } from '@/theme'
 
 /**
- * Where a set-up account lands, for now: each role with its verification
- * and what it gets during the pilot (no made-up numbers on a real account),
- * and signing out. Works offline from the saved account details; the roles
- * need a connection.
+ * Where a set-up account lands: each role with its verification and what it
+ * gets during the pilot (no made-up numbers on a real account). The top bar's
+ * menu holds whatever the tab bar has no room for. Works offline from the
+ * saved account details; the roles need a connection.
  */
 export function Home() {
   const { t } = useI18n()
-  const { user, offline, signOut } = useAuth()
+  const { user, offline } = useAuth()
   const [profiles, setProfiles] = useState<Profile[] | null>(null)
   const [failed, setFailed] = useState(false)
   const userId = user?.id
@@ -43,17 +44,11 @@ export function Home() {
   const firstName = user.display_name.trim().split(/\s+/)[0]
   const who = user.email ?? (user.phone_number ? formatPhone(user.phone_number) : '')
   return (
-    <Screen backdrop glow="still">
+    <Screen header={<TopBar />}>
       <Text variant="title">{firstName ? t('home.greeting', { name: firstName }) : t('home.greetingNoName')}</Text>
       {who ? <Text color="muted">{t('home.signedInAs', { who })}</Text> : null}
       {offline && <Message>{t('home.offline')}</Message>}
       <Text>{t('home.ready.body')}</Text>
-      {/* Everyone can browse what's for sale; farmers and cooperatives sell there. */}
-      <Button label={t('home.marketplace')} onPress={() => router.push('/marketplace')} />
-      <Button variant="secondary" label={t('home.orders')} onPress={() => router.push('/orders')} />
-      {/* Contracts: commitments for later, both ways. Deliveries: the job board, and transport asked for. */}
-      <Button variant="secondary" label={t('home.contracts')} onPress={() => router.push('/contracts')} />
-      <Button variant="secondary" label={t('home.deliveries')} onPress={() => router.push('/deliveries')} />
 
       {profiles?.length === 0 && <Text>{t('home.staff', { roles: user.roles.map((r) => r.name).join(', ') })}</Text>}
       {user.roles.some((r) => r.slug === 'field_agent') ? (
@@ -66,9 +61,6 @@ export function Home() {
         <RoleCard key={profile.role} profile={profile} />
       ))}
       {failed && !offline && !profiles && <Message tone="risk">{t('home.rolesFailed')}</Message>}
-
-      <Button variant="secondary" label={t('home.account')} onPress={() => router.push('/account')} />
-      <Button variant="secondary" label={t('home.signOut')} onPress={signOut} />
     </Screen>
   )
 }

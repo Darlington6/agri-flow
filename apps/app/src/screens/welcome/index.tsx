@@ -43,7 +43,7 @@ export function Welcome() {
 
   if (!loaded) {
     return (
-      <Screen centered backdrop glow="still">
+      <Screen centered>
         <Text variant="title">{user.onboarded_at ? t('welcome.titleReturning') : t('welcome.title')}</Text>
         {failed ? (
           <>

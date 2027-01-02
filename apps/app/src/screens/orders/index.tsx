@@ -8,10 +8,12 @@ import { Button } from '@/components/button'
 import { Message } from '@/components/message'
 import { Screen } from '@/components/screen'
 import { Text } from '@/components/text'
+import { TopBar } from '@/components/top-bar'
 import { useI18n } from '@/i18n'
 import { formatMoney } from '@/market/listings'
 import type { Order, OrderSide } from '@/market/types'
 import { radius, space, usePalette } from '@/theme'
+import { useIsTabRoot } from '@/navigation/use-tabs'
 
 import { messageFor } from '../harvests/parts'
 import { dateText, termsText } from '../marketplace/format'
@@ -27,6 +29,7 @@ const SIDE: Record<Tab, OrderSide> = { buying: 'buyer', selling: 'seller' }
  */
 export function Orders({ side }: { side?: Tab }) {
   const { t } = useI18n()
+  const tabRoot = useIsTabRoot()
   const palette = usePalette()
   const [orders, setOrders] = useState<Order[] | null>(null)
   const [canSell, setCanSell] = useState(false)
@@ -58,7 +61,7 @@ export function Orders({ side }: { side?: Tab }) {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'))
 
   return (
-    <Screen wide header={<BackLink label={t('common.back')} onPress={back} />}>
+    <Screen wide header={tabRoot ? <TopBar /> : <BackLink label={t('common.back')} onPress={back} />}>
       <Text variant="title">{t('orders.title')}</Text>
       <Text color="muted">{t('orders.subtitle')}</Text>
 

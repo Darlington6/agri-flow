@@ -10,10 +10,12 @@ import { Message } from '@/components/message'
 import { PhoneField, usePhoneField } from '@/components/phone-field'
 import { Screen } from '@/components/screen'
 import { Text } from '@/components/text'
+import { TopBar } from '@/components/top-bar'
 import { useI18n } from '@/i18n'
 import { formatPhone } from '@/lib/phone'
 import type { AssistedFarmer } from '@/onboarding'
 import { radius, space, usePalette } from '@/theme'
+import { useIsTabRoot } from '@/navigation/use-tabs'
 
 import { messageFor } from '../harvests/parts'
 import { AssistedFlow, type AssistedDriver } from './flow'
@@ -25,6 +27,7 @@ import { AssistedFlow, type AssistedDriver } from './flow'
  */
 export function SetUpFarmers() {
   const { t } = useI18n()
+  const tabRoot = useIsTabRoot()
   const { user } = useAuth()
   const [farmers, setFarmers] = useState<AssistedFarmer[] | null>(null)
   const [photoUploads, setPhotoUploads] = useState(false)
@@ -84,7 +87,7 @@ export function SetUpFarmers() {
   }
 
   return (
-    <Screen backdrop glow="still" header={<BackLink label={t('common.back')} onPress={back} />}>
+    <Screen header={tabRoot && !settingUp ? <TopBar /> : <BackLink label={t('common.back')} onPress={back} />}>
       <Text variant="title">{t('assisted.title')}</Text>
       {error ? (
         <Message tone="risk">{error}</Message>

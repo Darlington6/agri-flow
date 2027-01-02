@@ -7,12 +7,21 @@ import { navForRole, secondaryNav } from './navigation'
 import { ComingSoonBadge } from '@/components/ui'
 import { useSession } from '@/context/SessionContext'
 
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+/**
+ * `translucent` (the laptop's sidebar) lets the glowing mark behind the page
+ * show through; the phone's drawer stays solid over the page.
+ */
+export function Sidebar({ onNavigate, translucent = false }: { onNavigate?: () => void; translucent?: boolean }) {
   const { session } = useSession()
   const primaryNav = navForRole(session?.role ?? 'Platform Admin')
 
   return (
-    <div className="flex h-full w-64 shrink-0 flex-col border-r border-ink-100 bg-surface">
+    <div
+      className={clsx(
+        'flex h-full w-64 shrink-0 flex-col border-r border-ink-100',
+        translucent ? 'bg-surface/60 backdrop-blur-sm' : 'bg-surface',
+      )}
+    >
       <div className="flex items-center gap-2 px-5 py-5">
         <LogoMark className="h-10" />
         <div>
