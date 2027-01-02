@@ -1,14 +1,14 @@
 import { router, useSegments } from 'expo-router'
-import { NativeTabs } from 'expo-router/unstable-native-tabs'
+import { NativeTabs } from 'expo-router/native-tabs'
 import { useEffect } from 'react'
-import { BackHandler, Platform } from 'react-native'
+import { BackHandler, Platform, StyleSheet, View } from 'react-native'
 
 import { SYMBOLS } from '@/components/icon-names'
 import { useI18n } from '@/i18n'
-import { MenuProvider, useMenu } from '@/navigation/menu'
+import { MenuProvider, useMenu, useMenuSwipe } from '@/navigation/menu'
 import { TabBarContext } from '@/navigation/tab-bar'
 import { ALL_TABS, TAB_LABEL } from '@/navigation/tabs'
-import { useLandInTab, useTabs } from '@/navigation/use-tabs'
+import { useIsTabRoot, useLandInTab, useTabs } from '@/navigation/use-tabs'
 import { usePalette } from '@/theme'
 
 /**
@@ -36,31 +36,35 @@ function Bar() {
   const { open } = useMenu()
   useAndroidBack()
   useLandInTab(shown)
+  // A swipe to the right pulls the menu out, on each tab's first screen (further in, the edge swipe goes back).
+  const swipe = useMenuSwipe(useIsTabRoot())
   return (
-    <NativeTabs
-      // The chosen tab in the link colour, as in the web demo's bars.
-      tintColor={palette.link}
-      // iOS keeps its glass; a colour there would turn it into a solid band.
-      backgroundColor={Platform.OS === 'android' ? palette.surface : undefined}
-      labelVisibilityMode="labeled"
-      // The chosen tab's pill on Android: the link colour, faint (16%), in light and dark.
-      indicatorColor={`${palette.link}29`}
-    >
-      {ALL_TABS.map((tab) => {
-        const icon = SYMBOLS[tab]
-        return (
-          <NativeTabs.Trigger key={tab} name={`(${tab})`} hidden={!shown.includes(tab)}>
-            <NativeTabs.Trigger.Icon sf={{ default: icon.sf, selected: icon.sfSelected }} md={icon.md} />
-            <NativeTabs.Trigger.Label>{t(TAB_LABEL[tab])}</NativeTabs.Trigger.Label>
-          </NativeTabs.Trigger>
-        )
-      })}
-      {/* Never selected: pressing it opens the menu instead. */}
-      <NativeTabs.Trigger name="more" disabled listeners={{ tabPress: open }}>
-        <NativeTabs.Trigger.Icon sf={SYMBOLS.more.sf} md={SYMBOLS.more.md} />
-        <NativeTabs.Trigger.Label>{t('tabs.more')}</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <View style={styles.fill} {...swipe}>
+      <NativeTabs
+        // The chosen tab in the link colour, as in the web demo's bars.
+        tintColor={palette.link}
+        // iOS keeps its glass; a colour there would turn it into a solid band.
+        backgroundColor={Platform.OS === 'android' ? palette.surface : undefined}
+        labelVisibilityMode="labeled"
+        // The chosen tab's pill on Android: the link colour, faint (16%), in light and dark.
+        indicatorColor={`${palette.link}29`}
+      >
+        {ALL_TABS.map((tab) => {
+          const icon = SYMBOLS[tab]
+          return (
+            <NativeTabs.Trigger key={tab} name={`(${tab})`} hidden={!shown.includes(tab)}>
+              <NativeTabs.Trigger.Icon sf={{ default: icon.sf, selected: icon.sfSelected }} md={icon.md} />
+              <NativeTabs.Trigger.Label>{t(TAB_LABEL[tab])}</NativeTabs.Trigger.Label>
+            </NativeTabs.Trigger>
+          )
+        })}
+        {/* Never selected: pressing it opens the menu instead. */}
+        <NativeTabs.Trigger name="more" disabled listeners={{ tabPress: open }}>
+          <NativeTabs.Trigger.Icon sf={SYMBOLS.more.sf} md={SYMBOLS.more.md} />
+          <NativeTabs.Trigger.Label>{t('tabs.more')}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+      </NativeTabs>
+    </View>
   )
 }
 
@@ -87,3 +91,5 @@ function useAndroidBack() {
     return () => sub.remove()
   }, [onHome])
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } })

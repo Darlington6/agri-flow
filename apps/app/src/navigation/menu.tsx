@@ -1,6 +1,18 @@
 import { router, useSegments, type Href } from 'expo-router'
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  Animated,
+  Easing,
+  Modal,
+  PanResponder,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type GestureResponderHandlers,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useAuth } from '@/auth'
@@ -12,30 +24,99 @@ import { useI18n, type MessageKey } from '@/i18n'
 import { COUNTRY_NAMES_EN } from '@/lib/country-names'
 import { fonts, radius, space, usePalette } from '@/theme'
 
+import { isClosingSwipe, isOpeningSwipe, openness, settlesOpen } from './menu-swipe'
 import { menuFor, tabHref, TAB_ROOT, type MenuKey, type MenuTarget } from './tabs'
 import { useTabs } from './use-tabs'
 
 /** The menu's width: the web demo's sidebar (Tailwind w-64), on phones and laptops alike. */
 export const MENU_WIDTH = 256
 
-const MenuContext = createContext<{ open: () => void }>({ open: () => {} })
+/** Drives the menu from a finger: how open it is, and letting go. */
+type Drag = {
+  /** The finger is pulling the menu out: show it, shut, ready to follow. */
+  start: () => void
+  /** 0 shut, 1 open. */
+  follow: (progress: number) => void
+  settle: (open: boolean) => void
+}
+
+const MenuContext = createContext<{ open: () => void; drag: Drag | null }>({ open: () => {}, drag: null })
 
 /** Opens the menu (the top bar's ☰ and the tab bar's More). */
 export function useMenu() {
   return useContext(MenuContext)
 }
 
+const useNativeDriver = Platform.OS !== 'web'
+
 /** Holds the menu for the tabs, so any screen inside them can open it. */
 export function MenuProvider({ children }: { children: ReactNode }) {
   const [visible, setVisible] = useState(false)
-  const open = useCallback(() => setVisible(true), [])
-  const value = useMemo(() => ({ open }), [open])
+  // How open the menu is: 0 shut, 1 open. The panel, the dimming and the close button follow it.
+  const progress = useRef(new Animated.Value(0)).current
+  const animateTo = useCallback(
+    (to: 0 | 1) => {
+      Animated.timing(progress, {
+        toValue: to,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver,
+      }).start(({ finished }) => {
+        if (finished && to === 0) setVisible(false)
+      })
+    },
+    [progress],
+  )
+  const open = useCallback(() => {
+    setVisible(true)
+    animateTo(1)
+  }, [animateTo])
+  const close = useCallback(() => animateTo(0), [animateTo])
+  const drag = useMemo<Drag>(
+    () => ({
+      start: () => {
+        progress.stopAnimation()
+        progress.setValue(0)
+        setVisible(true)
+      },
+      follow: (value) => progress.setValue(value),
+      settle: (shouldOpen) => animateTo(shouldOpen ? 1 : 0),
+    }),
+    [progress, animateTo],
+  )
+  const value = useMemo(() => ({ open, drag }), [open, drag])
   return (
     <MenuContext.Provider value={value}>
       {children}
-      <MenuDrawer visible={visible} onClose={() => setVisible(false)} />
+      <MenuDrawer visible={visible} progress={progress} drag={drag} onClose={close} />
     </MenuContext.Provider>
   )
+}
+
+/**
+ * A swipe to the right, from the left half of the screen, pulls the menu out
+ * (iOS and Android, on each tab's first screen: further in, the edge swipe
+ * goes back). Spread the handlers on a view around the screens. Lists that
+ * scroll sideways keep their own swipes.
+ */
+export function useMenuSwipe(enabled: boolean): GestureResponderHandlers | undefined {
+  const { drag } = useMenu()
+  const { width } = useWindowDimensions()
+  const latest = useRef({ enabled, width, drag })
+  latest.current = { enabled, width, drag }
+  const responder = useRef(
+    PanResponder.create({
+      // Bubbling, not capturing: a list that scrolls sideways gets the swipe first.
+      onMoveShouldSetPanResponder: (_, g) =>
+        latest.current.enabled && !!latest.current.drag && isOpeningSwipe(g.x0, g.dx, g.dy, latest.current.width),
+      onPanResponderGrant: () => latest.current.drag?.start(),
+      onPanResponderMove: (_, g) => latest.current.drag?.follow(openness(g.dx, MENU_WIDTH, 0)),
+      onPanResponderRelease: (_, g) => latest.current.drag?.settle(settlesOpen(openness(g.dx, MENU_WIDTH, 0), g.vx)),
+      onPanResponderTerminate: (_, g) => latest.current.drag?.settle(settlesOpen(openness(g.dx, MENU_WIDTH, 0), g.vx)),
+      onPanResponderTerminationRequest: () => false,
+    }),
+  ).current
+  return Platform.OS === 'web' ? undefined : responder.panHandlers
 }
 
 const ICON: Record<MenuKey, IconName> = {
@@ -59,33 +140,68 @@ const ICON: Record<MenuKey, IconName> = {
 
 /**
  * The phone's menu: the panel slides over the page from the left with the
- * close button just outside it, top right, as in the web demo's drawer.
+ * close button just outside it, top right, as in the web demo's drawer. On
+ * iOS and Android a swipe to the left closes it.
  */
-function MenuDrawer({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+function MenuDrawer({
+  visible,
+  progress,
+  drag,
+  onClose,
+}: {
+  visible: boolean
+  progress: Animated.Value
+  drag: Drag
+  onClose: () => void
+}) {
   const { t } = useI18n()
   const palette = usePalette()
   const insets = useSafeAreaInsets()
+  const latest = useRef(drag)
+  latest.current = drag
+  const closer = useRef(
+    PanResponder.create({
+      // Capturing: the swipe wins over the menu's lines and its scrolling list.
+      onMoveShouldSetPanResponderCapture: (_, g) => isClosingSwipe(g.dx, g.dy),
+      onPanResponderMove: (_, g) => latest.current.follow(openness(g.dx, MENU_WIDTH, 1)),
+      onPanResponderRelease: (_, g) => latest.current.settle(settlesOpen(openness(g.dx, MENU_WIDTH, 1), g.vx)),
+      onPanResponderTerminate: (_, g) => latest.current.settle(settlesOpen(openness(g.dx, MENU_WIDTH, 1), g.vx)),
+    }),
+  ).current
+  const slide = {
+    transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-MENU_WIDTH - 60, 0] }) }],
+  }
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       {/* The whole overlay is the dialog, so the close button outside the panel is in it. */}
-      <View style={styles.fill} aria-modal accessibilityLabel={t('menu.label')}>
-        <Pressable style={[StyleSheet.absoluteFill, styles.scrim]} onPress={onClose} aria-hidden />
-        <View
+      <View
+        style={styles.fill}
+        aria-modal
+        accessibilityLabel={t('menu.label')}
+        {...(Platform.OS === 'web' ? null : closer.panHandlers)}
+      >
+        <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: progress }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} aria-hidden />
+        </Animated.View>
+        <Animated.View
           style={[
             styles.drawer,
             { backgroundColor: palette.surface, borderColor: palette.border, paddingTop: insets.top },
+            slide,
           ]}
         >
           <MenuContent onNavigate={onClose} />
-        </View>
-        <Pressable
-          onPress={onClose}
-          role="button"
-          accessibilityLabel={t('menu.close')}
-          style={[styles.close, { top: insets.top + space.md, backgroundColor: palette.surface }]}
-        >
-          <Icon name="close" color={palette.muted} size={16} />
-        </Pressable>
+        </Animated.View>
+        <Animated.View style={[styles.close, { top: insets.top + space.md }, slide]}>
+          <Pressable
+            onPress={onClose}
+            role="button"
+            accessibilityLabel={t('menu.close')}
+            style={[styles.closeButton, { backgroundColor: palette.surface }]}
+          >
+            <Icon name="close" color={palette.muted} size={16} />
+          </Pressable>
+        </Animated.View>
       </View>
     </Modal>
   )
@@ -203,9 +319,8 @@ const styles = StyleSheet.create({
     width: MENU_WIDTH,
     borderRightWidth: StyleSheet.hairlineWidth,
   },
-  close: {
-    position: 'absolute',
-    left: MENU_WIDTH + space.sm,
+  close: { position: 'absolute', left: MENU_WIDTH + space.sm },
+  closeButton: {
     width: 36,
     height: 36,
     borderRadius: 18,
