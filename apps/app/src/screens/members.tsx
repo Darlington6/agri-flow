@@ -9,10 +9,12 @@ import { Button } from '@/components/button'
 import { Message } from '@/components/message'
 import { Screen } from '@/components/screen'
 import { Text } from '@/components/text'
+import { TopBar } from '@/components/top-bar'
 import { useI18n, type Translate } from '@/i18n'
 import { formatPhone } from '@/lib/phone'
 import type { CooperativeMembers, Member } from '@/onboarding'
 import { radius, space, usePalette } from '@/theme'
+import { useIsTabRoot } from '@/navigation/use-tabs'
 
 function messageFor(error: unknown, t: Translate, fallback: string): string {
   if (error instanceof OfflineError) return t('common.offline')
@@ -27,6 +29,7 @@ function messageFor(error: unknown, t: Translate, fallback: string): string {
  */
 export function Members() {
   const { t } = useI18n()
+  const tabRoot = useIsTabRoot()
   const { user } = useAuth()
   const [data, setData] = useState<CooperativeMembers | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -66,7 +69,7 @@ export function Members() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'))
 
   return (
-    <Screen backdrop glow="still" header={<BackLink label={t('common.back')} onPress={back} />}>
+    <Screen header={tabRoot ? <TopBar /> : <BackLink label={t('common.back')} onPress={back} />}>
       <Text variant="title">
         {data ? t('members.title', { name: data.cooperative.name }) : t('members.titlePlain')}
       </Text>

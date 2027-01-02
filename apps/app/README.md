@@ -56,8 +56,30 @@ and Google's own sign-in on the device in iOS and Android builds (`src/lib/googl
 `@react-native-google-signin/google-signin`). That needs native code Expo Go doesn't have, so the button only
 shows in a development or store build (below). The API checks the token the same way, against its list of
 client IDs (`GOOGLE_CLIENT_IDS`), which includes the iOS client. The layout (`src/app/_layout.tsx`) shows the start and sign-in screens to people signed out, the welcome
-steps to accounts not set up yet (or with new terms to agree to), and home after that, and moves between them by
-itself.
+steps to accounts not set up yet (or with new terms to agree to), and the tabs after that, and moves between them
+by itself.
+
+**Tabs, top bar and menu.** Signed in, the app is a tab bar: the system's own on iOS and Android
+(`src/app/(tabs)/_layout.tsx`, Expo Router's native tabs: Liquid Glass on iOS 26, floating over the content;
+Material 3 on Android with every label showing; icons from SF Symbols and Material Symbols through
+`expo-symbols`), and on the web a bar along the bottom of a phone (`_layout.web.tsx`, drawing its own icons so
+nothing is downloaded). Each person gets five (`src/navigation/tabs.ts`): Home, the three screens their roles
+use most, and More. A farmer, buyer or admin has Market, Contracts and Orders; a cooperative Members, Market and
+Contracts; a delivery partner Jobs, Market and Orders; a field agent Farmers, Market and Orders. More opens the
+menu (`src/navigation/menu.tsx`) from the left: the web demo's sidebar (256px), each role's lines in the demo's
+order (`menuFor`), greyed with "Soon" where the app has no screen yet. More is a `disabled` native tab, so
+pressing it opens the menu instead of switching. Each tab's first screen has a top bar (`TopBar`): ☰ for the
+menu, notifications (`src/screens/notifications.tsx`, nothing sent yet) and the account as the person's first
+initial. From 1024px the web shows the menu as a see-through sidebar instead of the bottom bar and ☰, and pins the top bar across every screen, both over the glowing mark (drawn once by the layout, fixed to the window). Every tab is one
+shared route group, `(tabs)/(home,jobs,…)/`, so a screen opened from a tab stays in it with the bar below, and
+the URLs are the same as before (`/orders`, `/contracts/12`); a page opened by its address moves into its own
+tab on arrival (`landingTab`), as the router would otherwise put it in the first group by name. Screens further in
+have a Back button (`BackLink`: an outlined pill inside the tabs, a teal link on sign-in and sign-up); on a laptop
+it scrolls with the page under the pinned top bar, and pages the sidebar opens have none (`useIsTabRoot`).
+`Screen`'s `intro` and `sticky` slots give a band that stays at the top while the rest scrolls (the
+marketplace's search and categories). Every screen
+has the glowing mark at the top left and the faint mark at the bottom right (`Screen`), clipped to the screen.
+Android's back button goes back a screen, then to Home, and leaves the app only from Home.
 
 **Setting up an account.** The same steps as the web app's, one per screen: who they are (full name and date of
 birth as on their ID, and optionally gender, all kept private for verification later, plus the shorter name
@@ -68,7 +90,7 @@ device; the API says where they got to. Staff skip the role step; someone alread
 Back (top left, and Android's back button) steps back through it. It needs a connection, and says so when
 there isn't one.
 
-**Your account.** From home, as on the web (`src/screens/account`): how they sign in, adding the phone (a texted
+**Your account.** Behind the top bar's initial, as on the web (`src/screens/account`): how they sign in, adding the phone (a texted
 code) or email (a link, opened on any device) they don't have yet; the name others see, country and language;
 their roles with details to edit, and adding another role (the setup's role step); and light, dark or the
 device's setting, kept on this device (`src/theme/preference.tsx`, which also tells iOS and Android, so the
@@ -83,14 +105,14 @@ of the web app's). Dates are typed as day, month and year (`DateField`), the sam
 smartphone (`src/screens/assisted`): who they are, their phone if any, their farm, and their agreement, by a code
 they read out or a signed paper form (printed with `expo-print`, photographed with `expo-image-picker`).
 
-**Contracts.** From home (`src/screens/contracts`), on the API's `/api/v1/contracts/`, as in the web demo: a
+**Contracts.** The Contracts tab (`src/screens/contracts`), on the API's `/api/v1/contracts/`, as in the web demo: a
 buyer posts what they're looking to buy, a farmer or cooperative a harvest they're looking to sell, and the other
 side offers on it. Whoever posted accepts an offer (their signature, after ticking "I agree") and whoever offered
 signs to start the contract. Then the supplier records deliveries, the buyer confirms each arrived and marks it
 paid, and the supplier confirms the payment; a cooperative shares its contract among confirmed members. Once
 agreed, each side can call the other.
 
-**Deliveries.** From home (`src/screens/deliveries`), on `/api/v1/deliveries/jobs/`: a delivery partner sees the
+**Deliveries.** A delivery partner's Jobs tab, and in the menu for everyone else (`src/screens/deliveries`), on `/api/v1/deliveries/jobs/`: a delivery partner sees the
 open job board for the regions they serve, books a job, marks it picked up and delivered, and can give it back
 within 30 minutes of booking or up to 7 days before pickup. A contract's or order's page has a Transport card to
 ask for a driver, follow the job, call the driver and confirm it arrived. The fee is paid outside the app.

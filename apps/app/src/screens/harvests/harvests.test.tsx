@@ -11,6 +11,7 @@ jest.mock('@/lib/secure-storage', () => jest.requireActual('@/test/fake-api').se
 jest.mock('@/lib/config', () => ({ API_URL: 'http://api.test' }))
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  useSegments: () => ['(tabs)', '(home)', 'harvests'],
 }))
 
 const OPTIONS = {

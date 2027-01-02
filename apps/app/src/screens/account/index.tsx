@@ -16,6 +16,7 @@ import { Text } from '@/components/text'
 import { TextField } from '@/components/text-field'
 import { LANGUAGES, useI18n, type Translate } from '@/i18n'
 import { countryOptions, flag, formatPhone } from '@/lib/phone'
+import { useIsTabRoot } from '@/navigation/use-tabs'
 import { ROLE_ORDER, whoCanReachYouKey, type Profile, type SelfServeRole, type SetupOptions } from '@/onboarding'
 import { radius, space, usePalette, useThemePreference, type ThemeChoice } from '@/theme'
 import { RoleDetailsForm } from '@/screens/welcome/role-details'
@@ -36,12 +37,14 @@ function messageFor(error: unknown, t: Translate): string {
  */
 export function Account() {
   const { t } = useI18n()
+  // On a laptop the sidebar opens this page, and Back would lead nowhere new.
+  const sidebarPage = useIsTabRoot()
   const { user, signOut } = useAuth()
   if (!user) return null
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'))
 
   return (
-    <Screen backdrop glow="still" header={<BackLink label={t('common.back')} onPress={back} />}>
+    <Screen header={sidebarPage ? undefined : <BackLink label={t('common.back')} onPress={back} />}>
       <Text variant="title">{t('account.title')}</Text>
       <SignInWith />
       <AboutYou />

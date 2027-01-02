@@ -8,11 +8,26 @@ jest.mock('@/lib/config', () => ({ API_URL: 'http://api.test' }))
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }))
 
 // The real route files (src/app; tests live here because every file there is a route).
+const TABS = '(tabs)/(home,jobs,members,farmers,marketplace,contracts,orders)'
+// Each tab's first screen (the group's layout checks every tab's is here).
+const tab = (name: string) =>
+  require(`@/app/(tabs)/(home,jobs,members,farmers,marketplace,contracts,orders)/${name}`).default
 const routes = {
   _layout: require('@/app/_layout').default,
   index: require('@/app/index').default,
   'sign-in': require('@/app/sign-in').default,
-  home: require('@/app/home').default,
+  '(tabs)/_layout': require('@/app/(tabs)/_layout').default,
+  '(tabs)/more': require('@/app/(tabs)/more').default,
+  [`${TABS}/_layout`]: require('@/app/(tabs)/(home,jobs,members,farmers,marketplace,contracts,orders)/_layout'),
+  [`${TABS}/home`]: tab('home'),
+  [`${TABS}/account`]: tab('account'),
+  [`${TABS}/notifications`]: tab('notifications'),
+  [`${TABS}/members`]: tab('members'),
+  [`${TABS}/set-up-farmers`]: tab('set-up-farmers'),
+  [`${TABS}/marketplace/index`]: tab('marketplace/index'),
+  [`${TABS}/contracts/index`]: tab('contracts/index'),
+  [`${TABS}/orders/index`]: tab('orders/index'),
+  [`${TABS}/deliveries/index`]: tab('deliveries/index'),
   welcome: require('@/app/welcome').default,
   'auth/google': require('@/app/auth/google').default,
 }
@@ -34,10 +49,31 @@ describe('routes', () => {
     expect(await screen.findByRole('heading', { name: `Welcome, ${USER.display_name}` })).toBeOnTheScreen()
     expect(screen.getByText(/You’re offline. You’re still signed in/)).toBeOnTheScreen()
 
+    // Signing out is in the account, behind the top bar's initial (every tab
+    // has a top bar; the tests mount them all, Home's first).
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Your account' })[0])
     await act(async () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }))
     })
     expect(await screen.findByRole('button', { name: 'Sign in or create an account' })).toBeOnTheScreen()
+  })
+
+  it('opens the menu from the top bar with everything in it, and notifications from the bell', async () => {
+    saveSession()
+    fakeApi({ '/api/v1/auth/me/': () => 'offline' })
+    await renderRouter(routes, { initialUrl: '/' })
+    expect(await screen.findByRole('heading', { name: `Welcome, ${USER.display_name}` })).toBeOnTheScreen()
+
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Open the menu' })[0])
+    expect(screen.getByRole('link', { name: 'Marketplace' })).toBeOnTheScreen()
+    expect(screen.getByRole('link', { name: 'Deliveries' })).toBeOnTheScreen()
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeOnTheScreen()
+    expect(screen.getByRole('link', { name: 'Help, Soon' })).toBeDisabled()
+    await fireEvent.press(screen.getByRole('button', { name: 'Close the menu' }))
+    expect(screen.queryByRole('link', { name: 'Marketplace' })).toBeNull()
+
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Notifications' })[0])
+    expect(await screen.findByText('Nothing yet')).toBeOnTheScreen()
   })
 
   it('clears “You’re offline” by itself once AgriFlow answers again', async () => {

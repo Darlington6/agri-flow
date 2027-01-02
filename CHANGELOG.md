@@ -49,6 +49,8 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Changed
 
+- Expo app: `expo` 58.1.5, `expo-router` 58.1.2, `expo-linking` 58.0.18, `expo-splash-screen` 58.0.16 and
+  `jest-expo` 58.0.18, the patch releases SDK 58 now expects, so `expo doctor` passes again on EAS builds.
 - The marketplace's search, categories and filters stay at the top while the list scrolls (web demo and Expo
   app), and crop, province, sort, "Show sold" and "My listings" fold away under a Filters button that counts
   the ones on.
@@ -163,6 +165,34 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
   handling.
 
 ### Added
+
+- **Expo app: tabs, a top bar and a menu** (iOS, Android and web). Signed in, the app is now a tab bar instead
+  of buttons stacked on Home: the system's own on iOS (Liquid Glass on iOS 26, floating over the content) and
+  Android (Material 3, every label showing), and on the web a bar along the bottom of a phone. Each person gets
+  Home, the three screens their roles use most, and More (a farmer, buyer or admin: Market, Contracts, Orders; a
+  cooperative: Members, Market, Contracts; a delivery partner: Jobs, Market, Orders; a field agent: Farmers,
+  Market, Orders). More, and ☰ in the new top bar, open the menu from the left: the web demo's sidebar, role by
+  role in the same order and width, with "Soon" on what the app doesn't have yet (Climate, AI Copilot…). The
+  top bar, on each tab's first screen, also holds notifications (none are sent yet, so it says what will show)
+  and the account, shown as the person's first initial. On a laptop the web has the menu as a see-through
+  sidebar instead, and the top bar stays across the top of every screen, both over the glowing mark, which
+  starts at the window's corner as in the web demo. URLs are unchanged. Needs a new development build: `expo-symbols` draws Android's icons, and
+  Android's back button goes back a screen again (predictive back is off).
+- **Every Expo screen carries the brand**: the glowing mark at the top left and the faint mark at the bottom
+  right, not only the welcome, sign-in and home screens. The marks never add space: they're clipped to the
+  screen, and screens in the tabs no longer leave a gap above Android's tab bar.
+- **Marketplace: Clear filters** in the Filters panel (web demo and Expo app), once any filter is on; the search
+  and category stay.
+- **The Expo marketplace looks like the web demo's**: the title, New listing (with +) and, for sellers, "Selling
+  a future harvest? Post it as a contract" at the top; then the band that stays put while the list scrolls (a
+  search box with its magnifier, an outlined Filters button, and category pills with the demo's icons); then the
+  count and the cards, with the category's icon on "No photo yet", a camera and play icon for photos and video,
+  and a pin beside the district.
+- **Expo app: Back is a button on inner pages**, an outlined pill with an arrow, as in the web demo, instead of
+  a teal link in a strip of its own; sign-in and the sign-up walkthrough keep the teal link. On a laptop, under
+  the pinned top bar, Back scrolls away with the page, and the pages the sidebar opens (Marketplace, Orders,
+  Settings…) have none, as in the demo, and a page opened by its address (a refresh, or a link) opens in its own tab rather than the
+  first one by name (/marketplace had lit Contracts).
 
 - **Contracts, both ways** (API `/api/v1/contracts/`, the web demo's Contracts): commitments for later, apart from
   the marketplace (what's ready now). A buyer posts what they're **looking to buy**, or a farmer or cooperative a
