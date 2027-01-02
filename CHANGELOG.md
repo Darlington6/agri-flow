@@ -7,6 +7,12 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
 
 ### Security
 
+- Newly published advisories held off across the JavaScript dependencies, all in build, test and dev tooling
+  (nothing that ships in the apps): `node-forge` 1.5+ (29 advisories, 13 high: certificate checks and TLS, in
+  Expo's CLI and code signing), `ws` 7.5.16+ and 8.23.4+ (high: denial of service, in the Expo and Metro dev
+  servers), `js-yaml` 3.15.3+ and 4.3.3+ (high, in Jest's coverage and Expo's Xcode log tool), `ua-parser-js`
+  1.0.42+, `minimatch` 11.0.25+ and `@isaacs/nonrecursive-glob-match` 1.1.11+. `glob` moves to 15.0.5+, as 14
+  has no fix for one of its advisories; only Jest uses it, and the tests and coverage run the same.
 - `sqlparse` is at 0.6.1 (CVE-2026-112307), in the API through Django.
 - `css-select` is held at 7.0.0 or later, which brings `domutils` 4.1 (GHSA-5pwf-qwq7-cwxj, GHSA-pvqx-4ghw-x6gp
   and three more, one high: deeply nested documents overflow the stack or take quadratic time). It comes in
