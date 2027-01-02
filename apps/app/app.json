@@ -22,7 +22,7 @@
         "backgroundColor": "#f5f1e6",
         "foregroundImage": "../../packages/design-tokens/assets/logos/agriflow-app-icon-1024.png"
       },
-      "predictiveBackGestureEnabled": true
+      "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "single",

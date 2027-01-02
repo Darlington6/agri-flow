@@ -165,6 +165,22 @@ export function shortName(fullName: string): string {
   return `${words[0]} ${words.at(-1)![0].toUpperCase()}.`
 }
 
+/**
+ * The name step's starting values. A name already on the account with no full
+ * name yet (Google's, say) is a full name: it goes in Full name, and the
+ * public name is suggested from it and keeps following it until edited.
+ */
+export function startingNames(
+  legalName: string,
+  displayName: string,
+): { legalName: string; publicName: string; publicNameEdited: boolean } {
+  if (legalName.trim() || !displayName.trim()) {
+    return { legalName, publicName: displayName, publicNameEdited: Boolean(displayName.trim()) }
+  }
+  const full = displayName.trim()
+  return { legalName: full, publicName: shortName(full), publicNameEdited: false }
+}
+
 /** The steps, in order, with the heading each shows. */
 export const STEP_TITLES: Record<OnboardingStep, string> = {
   name: 'About you',

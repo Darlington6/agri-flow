@@ -1,8 +1,18 @@
 import { lazy, type ComponentType } from 'react'
 
-/** A page loaded on first visit, from a module that exports it by name. */
+/**
+ * A page loaded on first visit, from a module that exports it by name. When
+ * its file is gone after a new release, `reloadOnStaleRelease` reloads the
+ * tab and Vite hands back nothing instead of an error: keep showing the
+ * loading state until the reload lands, rather than failing on the missing
+ * module (Sentry's "reading 'LoginPage'").
+ */
 export function page<M extends Record<string, unknown>>(load: () => Promise<M>, name: keyof M & string) {
-  return lazy(async () => ({ default: (await load())[name] as ComponentType }))
+  return lazy(async () => {
+    const loaded = (await load()) as M | undefined
+    if (!loaded) return new Promise<never>(() => {})
+    return { default: loaded[name] as ComponentType }
+  })
 }
 
 const RELOADED_AT = 'agriflow.reloadedForUpdate'

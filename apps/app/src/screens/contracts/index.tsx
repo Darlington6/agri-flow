@@ -9,9 +9,11 @@ import { ChoiceField } from '@/components/choice-field'
 import { Message } from '@/components/message'
 import { Screen } from '@/components/screen'
 import { Text } from '@/components/text'
+import { TopBar } from '@/components/top-bar'
 import type { Contract, Post, PostSide } from '@/contracts/types'
 import { useI18n } from '@/i18n'
 import { radius, space, usePalette } from '@/theme'
+import { useIsTabRoot } from '@/navigation/use-tabs'
 
 import { messageFor } from '../harvests/parts'
 import { dateText, quantityText } from '../marketplace/format'
@@ -28,6 +30,7 @@ const TABS: ContractsTab[] = ['mine', 'buy', 'sell']
  */
 export function Contracts({ tab: initial }: { tab?: ContractsTab }) {
   const { t } = useI18n()
+  const tabRoot = useIsTabRoot()
   const palette = usePalette()
   const [tab, setTab] = useState<ContractsTab>(initial ?? 'mine')
   const [contracts, setContracts] = useState<Contract[] | null>(null)
@@ -76,7 +79,7 @@ export function Contracts({ tab: initial }: { tab?: ContractsTab }) {
   const loading = !error && (tab === 'mine' ? !contracts : !list)
 
   return (
-    <Screen wide header={<BackLink label={t('common.back')} onPress={back} />}>
+    <Screen wide header={tabRoot ? <TopBar /> : <BackLink label={t('common.back')} onPress={back} />}>
       <Text variant="title">{t('contracts.title')}</Text>
       <Text color="muted">{t('contracts.subtitle')}</Text>
 

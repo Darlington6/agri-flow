@@ -57,6 +57,22 @@ export function shortName(fullName: string): string {
 }
 
 /**
+ * The name step's starting values. A name already on the account with no full
+ * name yet (Google's, say) is a full name: it goes in Full name, and the
+ * public name is suggested from it and keeps following it until edited.
+ */
+export function startingNames(
+  legalName: string,
+  displayName: string,
+): { legalName: string; publicName: string; publicNameEdited: boolean } {
+  if (legalName.trim() || !displayName.trim()) {
+    return { legalName, publicName: displayName, publicNameEdited: Boolean(displayName.trim()) }
+  }
+  const full = displayName.trim()
+  return { legalName: full, publicName: shortName(full), publicNameEdited: false }
+}
+
+/**
  * A date of birth typed as day, month and year, as YYYY-MM-DD, or an error:
  * a real date, not in the future, from 1900 on. `today` is for tests.
  */

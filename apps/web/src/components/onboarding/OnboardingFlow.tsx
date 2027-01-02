@@ -33,6 +33,7 @@ import {
   STEP_TITLES,
   guessLanguage,
   shortName,
+  startingNames,
   whoCanReachYou,
 } from '@/lib/onboarding'
 import { ErrorText, LabelledField } from './fields'
@@ -130,9 +131,7 @@ export function OnboardingFlow({
 
   // What's been entered, kept here so going back shows it.
   const [about, setAbout] = useState<About>(() => ({
-    legalName: start.personal.legal_name,
-    publicName: start.name,
-    publicNameEdited: Boolean(start.name),
+    ...startingNames(start.personal.legal_name, start.name),
     dateOfBirth: start.personal.date_of_birth ?? '',
     gender: start.personal.gender,
     guardianName: start.personal.guardian_name,

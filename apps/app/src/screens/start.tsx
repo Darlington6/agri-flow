@@ -11,7 +11,7 @@ import { space } from '@/theme'
 export function Start() {
   const { t } = useI18n()
   return (
-    <Screen centered backdrop glow="breathing">
+    <Screen centered glow="breathing">
       <Text variant="title" style={styles.center}>
         {t('start.title')}
       </Text>

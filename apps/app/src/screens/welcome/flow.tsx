@@ -25,6 +25,7 @@ import {
   stepsFor,
   whoCanReachYouKey,
   shortName,
+  startingNames,
   type FlowStart,
   type Gender,
   type GuardianRelationship,
@@ -88,9 +89,7 @@ export function OnboardingFlow({
   const [about, setAbout] = useState<About>(() => {
     const [year = '', month = '', day = ''] = start.personal.date_of_birth?.split('-') ?? []
     return {
-      legalName: start.personal.legal_name,
-      publicName: start.name,
-      publicNameEdited: Boolean(start.name),
+      ...startingNames(start.personal.legal_name, start.name),
       day,
       month,
       year,
@@ -148,7 +147,7 @@ export function OnboardingFlow({
       : t(STEP_TITLES[step])
 
   return (
-    <Screen backdrop glow="still" header={back ? <BackLink label={t('common.back')} onPress={back} /> : undefined}>
+    <Screen header={back ? <BackLink label={t('common.back')} onPress={back} /> : undefined}>
       <Text variant="title">{start.returning ? t('welcome.titleReturning') : t('welcome.title')}</Text>
       {!start.returning && <Text color="muted">{t('welcome.body')}</Text>}
       {steps.length > 1 && <Progress step={index + 1} total={steps.length} />}

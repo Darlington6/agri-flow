@@ -4,6 +4,8 @@ import { X } from 'lucide-react'
 import { useSession } from '@/context/SessionContext'
 import { canAccess } from '@/lib/permissions'
 import { hasSeenTour, markTourSeen } from '@/lib/demoTour'
+import { Backdrop } from '@/components/brand/Backdrop'
+import { BottomNav } from './BottomNav'
 import { DemoTour } from './DemoTour'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
@@ -24,9 +26,12 @@ export function AppLayout() {
   }
 
   return (
-    <div className="flex h-svh bg-ink-50">
-      <div className="hidden lg:block">
-        <Sidebar />
+    <div className="relative flex h-svh bg-ink-50">
+      {/* The glowing mark from the window's top-left corner, under the sidebar and top bar
+          (both see-through enough to show it), and the faint mark bottom right. */}
+      <Backdrop />
+      <div className="relative hidden lg:block">
+        <Sidebar translucent />
       </div>
 
       {mobileNavOpen && (
@@ -45,10 +50,11 @@ export function AppLayout() {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
         <Topbar onMenuClick={() => setMobileNavOpen(true)} onTourClick={() => setTourOpen(true)} />
-        <main className="flex-1 scrollbar-thin overflow-y-auto">
-          <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
+        <main className="relative flex-1 scrollbar-thin overflow-y-auto">
+          {/* Room at the bottom for the phone's tab bar. */}
+          <div className="relative mx-auto w-full max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:py-8">
             {/* The sidebar and top bar stay while the next page downloads. */}
             <Suspense fallback={<PageLoading />}>
               <Outlet />
@@ -56,6 +62,8 @@ export function AppLayout() {
           </div>
         </main>
       </div>
+
+      <BottomNav onMore={() => setMobileNavOpen(true)} />
 
       {tourOpen && (
         <DemoTour
