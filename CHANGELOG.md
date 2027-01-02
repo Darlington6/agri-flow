@@ -183,6 +183,9 @@ this is pre-launch, so everything lives under Unreleased until there's a first r
   screen, and screens in the tabs no longer leave a gap above Android's tab bar.
 - **Marketplace: Clear filters** in the Filters panel (web demo and Expo app), once any filter is on; the search
   and category stay.
+- **Web demo: a bottom bar on phones**, the same as the Expo app's per role, with More opening the full menu;
+  the two marks behind every page, the glowing one from the window's corner under a see-through sidebar and top
+  bar on a laptop. Its Members icon is three people, as the Expo app's.
 - **The Expo marketplace looks like the web demo's**: the title, New listing (with +) and, for sellers, "Selling
   a future harvest? Post it as a contract" at the top; then the band that stays put while the list scrolls (a
   search box with its magnifier, an outlined Filters button, and category pills with the demo's icons); then the
