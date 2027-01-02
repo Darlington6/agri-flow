@@ -76,6 +76,13 @@ export function scrubBreadcrumb(crumb: Sentry.Breadcrumb): Sentry.Breadcrumb {
   return crumb
 }
 
+/**
+ * Vercel's toolbar and comments, which Vercel adds to preview deployments
+ * (staging): their own errors aren't ours to fix. Sentry drops an error whose
+ * code comes from these. They never run in production.
+ */
+export const TOOLBAR_SCRIPTS = [/\/_next-live\//, /^https:\/\/vercel\.live\//]
+
 export function initMonitoring(env: ImportMetaEnv = import.meta.env) {
   if (!env.VITE_SENTRY_DSN) return false
   Sentry.init({
@@ -95,6 +102,7 @@ export function initMonitoring(env: ImportMetaEnv = import.meta.env) {
     // (recordings would capture what people type).
     beforeSend: scrubEvent,
     beforeBreadcrumb: scrubBreadcrumb,
+    denyUrls: TOOLBAR_SCRIPTS,
   })
   return true
 }

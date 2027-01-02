@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Sentry from '@sentry/react'
-import { identify, initMonitoring, scrubBreadcrumb, scrubEvent, scrubText, scrubUrl } from './monitoring'
+import {
+  identify,
+  initMonitoring,
+  TOOLBAR_SCRIPTS,
+  scrubBreadcrumb,
+  scrubEvent,
+  scrubText,
+  scrubUrl,
+} from './monitoring'
 
 vi.mock('@sentry/react', () => ({ init: vi.fn(), setUser: vi.fn(), setTag: vi.fn() }))
 
@@ -63,6 +71,13 @@ describe('initMonitoring', () => {
         beforeSend: scrubEvent,
       }),
     )
+  })
+
+  it('ignores errors from Vercel’s preview toolbar, and only those', () => {
+    const denied = (url: string) => TOOLBAR_SCRIPTS.some((pattern) => pattern.test(url))
+    expect(denied('https://agri-flow-git-staging.vercel.app/_next-live/feedback/instrument.3356.js')).toBe(true)
+    expect(denied('https://vercel.live/_next-live/feedback/feedback.js')).toBe(true)
+    expect(denied('https://agri-flow-git-staging.vercel.app/assets/index-DGRiLNrM.js')).toBe(false)
   })
 })
 
